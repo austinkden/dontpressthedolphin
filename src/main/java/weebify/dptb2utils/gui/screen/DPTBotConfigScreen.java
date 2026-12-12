@@ -121,17 +121,20 @@ public class DPTBotConfigScreen extends Screen {
                 .build();
         this.addRenderableWidget(this.indicatorBtn);
 
-        // Rows 4-6 (y=150, 175, 200): Broadcast hex colors
+        // Rows 4-6 (y=150, 175, 200): Broadcast hex colors (tucked behind Advanced: ON/OFF)
         this.discColorInput = new MultiLineEditBox(this.font, this.width / 2 - 80 - 75, 150, 150, 20, Component.nullToEmpty("[DISC] Color"), Component.nullToEmpty(mod.getStringConfig("others.discColor")));
         this.discColorInput.setValue(mod.getStringConfig("others.discColor"));
+        this.discColorInput.visible = this.showIPOptions;
         this.addRenderableWidget(this.discColorInput);
 
         this.wptbColorInput = new MultiLineEditBox(this.font, this.width / 2 - 80 - 75, 175, 150, 20, Component.nullToEmpty("[WPTB] Color"), Component.nullToEmpty(mod.getStringConfig("others.wptbColor")));
         this.wptbColorInput.setValue(mod.getStringConfig("others.wptbColor"));
+        this.wptbColorInput.visible = this.showIPOptions;
         this.addRenderableWidget(this.wptbColorInput);
 
         this.larpColorInput = new MultiLineEditBox(this.font, this.width / 2 - 80 - 75, 200, 150, 20, Component.nullToEmpty("[LARP] Color"), Component.nullToEmpty(mod.getStringConfig("others.larpColor")));
         this.larpColorInput.setValue(mod.getStringConfig("others.larpColor"));
+        this.larpColorInput.visible = this.showIPOptions;
         this.addRenderableWidget(this.larpColorInput);
 
         // Advanced options (tucked behind Advanced: ON/OFF)
@@ -173,6 +176,9 @@ public class DPTBotConfigScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.nullToEmpty(String.format("Advanced: %s", this.showIPOptions ? "ON" : "OFF")), (btn) -> {
             this.showIPOptions = !this.showIPOptions;
             btn.setMessage(Component.nullToEmpty(String.format("Advanced: %s", this.showIPOptions ? "ON" : "OFF")));
+            this.discColorInput.visible = this.showIPOptions;
+            this.wptbColorInput.visible = this.showIPOptions;
+            this.larpColorInput.visible = this.showIPOptions;
             this.hostInput.visible = this.showIPOptions;
             this.portInput.visible = this.showIPOptions;
             this.refetchIpBtn.visible = this.showIPOptions;
@@ -263,9 +269,11 @@ public class DPTBotConfigScreen extends Screen {
         graphics.drawCenteredString(this.font, this.title, this.width / 2, 20, CommonColors.WHITE);
         graphics.drawCenteredString(this.font, String.format("isRamper: %b", mod.isRamper), this.width / 2, this.height - 45 - 10, mod.isRamper ? 0xFF55FF55 : 0xFFFF5555);
 
-        graphics.drawString(this.font, Component.nullToEmpty("§8[§xDISC§8] §xWeebify§f: Example Discord broadcast!"), this.width / 2 + 5, 154, DPTB2Utils.hexToInt(this.discColorInput.getValue()));
-        graphics.drawString(this.font, Component.nullToEmpty("§8[§yWPTB§8] §yWeebify§f: Example WPTB client broadcast!"), this.width / 2 + 5, 179, DPTB2Utils.hexToInt(this.wptbColorInput.getValue()));
-        graphics.drawString(this.font, Component.nullToEmpty("§8[§zLARP§8] §zWeebify§f: Example outside client broadcast!"), this.width / 2 + 5, 204, DPTB2Utils.hexToInt(this.larpColorInput.getValue()));
+        if (this.showIPOptions) {
+            graphics.drawString(this.font, Component.nullToEmpty("§8[§xDISC§8] §xWeebify§f: Example Discord broadcast!"), this.width / 2 + 5, 154, DPTB2Utils.hexToInt(this.discColorInput.getValue()));
+            graphics.drawString(this.font, Component.nullToEmpty("§8[§yWPTB§8] §yWeebify§f: Example WPTB client broadcast!"), this.width / 2 + 5, 179, DPTB2Utils.hexToInt(this.wptbColorInput.getValue()));
+            graphics.drawString(this.font, Component.nullToEmpty("§8[§zLARP§8] §zWeebify§f: Example outside client broadcast!"), this.width / 2 + 5, 204, DPTB2Utils.hexToInt(this.larpColorInput.getValue()));
+        }
 
         if (this.showError) {
             graphics.drawCenteredString(this.font, Component.nullToEmpty("Error loading custom indicator image:" + ExternalIndicatorManager.errorMessage), this.width / 2, this.height - 70, CommonColors.RED);
