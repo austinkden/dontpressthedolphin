@@ -6,7 +6,7 @@ import net.minecraft.client.gui.components.MultilineTextField;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.MultiLineEditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.CommonColors;
 import weebify.dptb2utils.DPTB2Utils;
@@ -20,41 +20,55 @@ public class ModMenuScreen extends Screen {
         this.mod = mod;
     }
 
+    private String getAutoChatLabel() {
+        boolean cheer = mod.getBoolConfig("others.autoCheer");
+        boolean welcome = mod.getBoolConfig("others.autoWelcome");
+        if (cheer && welcome) return "Auto Chat: Both";
+        if (cheer) return "Auto Chat: Cheer";
+        if (welcome) return "Auto Chat: Welcome";
+        return "Auto Chat: OFF";
+    }
+
     @Override
     protected void init() {
         Minecraft mc = Minecraft.getInstance();
-        this.addRenderableWidget(Button.builder(Component.nullToEmpty("Session's Boots List"), (btn) -> {
-            assert this.minecraft != null;
-            this.minecraft.setScreen(new BootsListScreen(this, mod));
+        this.addRenderableWidget(Button.builder(Component.nullToEmpty("HUDs"), (btn) -> {
+            mc.setScreen(new HudConfigScreen(this, mod));
         }).bounds(this.width/2 - 80 - 75, 75, 150, 20).build());
 
-        this.addRenderableWidget(Button.builder(Component.nullToEmpty(String.format("AutoCheer: %s", mod.getBoolConfig("others.autoCheer") ? "ON" : "OFF")), (btn) -> {
-            btn.setMessage(Component.nullToEmpty(String.format("AutoCheer: %s", mod.toggleBoolConfig("others.autoCheer") ? "ON" : "OFF")));
+        this.addRenderableWidget(Button.builder(Component.nullToEmpty("DPTBot"), (btn) -> {
+            mc.setScreen(new DPTBotConfigScreen(this, mod));
         }).bounds(this.width/2 + 80 - 75, 75, 150, 20).build());
 
-        this.addRenderableWidget(Button.builder(Component.nullToEmpty("Notifications Config"), (btn) -> {
+        this.addRenderableWidget(Button.builder(Component.nullToEmpty("Notifications"), (btn) -> {
             mc.setScreen(new NotificationsScreen(this, mod));
         }).bounds(this.width/2 - 80 - 75, 100, 150, 20).build());
 
-        this.addRenderableWidget(Button.builder(Component.nullToEmpty("Button Timer HUD"), (btn) -> {
-            mc.setScreen(new ButtonTimerConfigScreen(this, mod));
+        this.addRenderableWidget(Button.builder(Component.nullToEmpty("Boots List"), (btn) -> {
+            assert this.minecraft != null;
+            this.minecraft.setScreen(new BootsListScreen(this, mod));
         }).bounds(this.width/2 + 80 - 75, 100, 150, 20).build());
 
-        this.addRenderableWidget(Button.builder(Component.nullToEmpty("DPTBot Config"), (btn) -> {
-            mc.setScreen(new DPTBotConfigScreen(this, mod));
-        }).bounds(this.width/2 - 80 - 75, 125, 150, 20).build());
-
-        this.addRenderableWidget(Button.builder(Component.nullToEmpty("Item Cooldown HUD"), (btn) -> {
-            mc.setScreen(new ItemCooldownConfigScreen(this, mod));
-        }).bounds(this.width/2 + 80 - 75, 125, 150, 20).build());
-
-        this.addRenderableWidget(Button.builder(Component.nullToEmpty("Micro Event Timer HUD"), (btn) -> {
-            mc.setScreen(new MicroTimerConfigScreen(this, mod));
-        }).bounds(this.width/2 - 80 - 75, 150, 150, 20).build());
-
-        this.addRenderableWidget(Button.builder(Component.nullToEmpty(String.format("AutoWelcome: %s", mod.getBoolConfig("others.autoWelcome") ? "ON" : "OFF")), (btn) -> {
-            btn.setMessage(Component.nullToEmpty(String.format("AutoWelcome: %s", mod.toggleBoolConfig("others.autoWelcome") ? "ON" : "OFF")));
-        }).bounds(this.width/2 + 80 - 75, 150, 150, 20).build());
+        this.addRenderableWidget(Button.builder(Component.nullToEmpty(getAutoChatLabel()), (btn) -> {
+            boolean cheer = mod.getBoolConfig("others.autoCheer");
+            boolean welcome = mod.getBoolConfig("others.autoWelcome");
+            if (cheer && welcome) {
+                mod.setBoolConfig("others.autoCheer", true);
+                mod.setBoolConfig("others.autoWelcome", false);
+            } else if (cheer) {
+                mod.setBoolConfig("others.autoCheer", false);
+                mod.setBoolConfig("others.autoWelcome", true);
+            } else if (welcome) {
+                mod.setBoolConfig("others.autoCheer", false);
+                mod.setBoolConfig("others.autoWelcome", false);
+            } else {
+                mod.setBoolConfig("others.autoCheer", true);
+                mod.setBoolConfig("others.autoWelcome", true);
+            }
+            btn.setMessage(Component.nullToEmpty(getAutoChatLabel()));
+        }).bounds(this.width/2 - 75, 125, 150, 20)
+                .tooltip(Tooltip.create(Component.literal("Cycles AutoCheer & AutoWelcome")))
+                .build());
 
 //        this.addDrawableChild(ButtonWidget.builder(Text.of(String.format("Waypoints: %s", mod.getBoolConfig("waypoints.enabled") ? "ON" : "OFF")), (btn) -> {
 //            btn.setMessage(Text.of(String.format("Waypoints: %s", mod.toggleBoolConfig("waypoints.enabled") ? "ON" : "OFF")));

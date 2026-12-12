@@ -273,6 +273,8 @@ public class DPTB2Utils implements ClientModInitializer {
 		if (serverEntry == null || !serverEntry.ip.toLowerCase(Locale.ROOT).contains("hypixel.net") || client.level == null) {
 			if (this.isInDPTB2) {
 				this.onLeaveDPTB2();
+			} else if (this.shouldConnect() && (this.websocketClient == null || this.websocketClient.isClosed()) && !this.tryingToConnect) {
+				this.refreshWptbStatus();
 			}
 			return;
 		}
@@ -475,9 +477,19 @@ public class DPTB2Utils implements ClientModInitializer {
 		if (mc.player != null) {
 			if (websocketClient != null && websocketClient.isOpen()) {
 				try {
-					websocketClient.sendModMessage("playerBroadcast", Map.of("text", msg, "name", mc.player.getGameProfile().name(), "private", this.getBoolConfig("others.incognito")));
+					websocketClient.sendModMessage("playerBroadcast", Map.of(
+							"text", msg,
+							"name", mc.player.getGameProfile().name(),
+							"private", this.getBoolConfig("others.incognito"),
+							"isInDPTB2", this.isInDPTB2,
+							"source", this.isInDPTB2 ? "WPTB" : "LARP"
+					));
 					if (!this.getBoolConfig("others.broadcastChat")) {
-						mc.player.displayClientMessage(Component.literal("Broadcast message: " + msg).withStyle(ChatFormatting.GREEN), false);
+						if (this.isInDPTB2) {
+							mc.player.displayClientMessage(Component.literal("Broadcast message: " + msg).withStyle(ChatFormatting.GREEN), false);
+						} else {
+							mc.player.displayClientMessage(Component.literal(String.format("§8[§zLARP§r§8]§r §z%s§r: %s", mc.player.getGameProfile().name(), msg)), false);
+						}
 					}
 				} catch (Exception e) {
 					LOGGER.error("Failed to send broadcast message!", e);
