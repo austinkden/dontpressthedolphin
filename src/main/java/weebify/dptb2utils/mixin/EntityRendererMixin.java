@@ -32,7 +32,7 @@ public class EntityRendererMixin {
         Font tr = Minecraft.getInstance().font;
 
         if (mod.isInDPTB2) {
-            if (mod.websocketClient != null && mod.websocketClient.clientsList.stream().anyMatch(username -> name.getString().contains(username))) {
+            if (mod.websocketClient != null && mod.websocketClient.clientsList != null && mod.websocketClient.clientsList.stream().anyMatch(username -> name.getString().contains(username))) {
                 boolean seeThrough = !renderState.isDiscrete;
                 float x = tr.width(name.getString()) / 2.f + 2;
                 float yOffset = "deadmau5".equals(name.getString()) ? -10.f : 0.f;
