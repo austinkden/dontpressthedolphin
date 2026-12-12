@@ -247,6 +247,9 @@ public class DiscordWebSocketClient extends WebSocketClient {
             } else if ("broadcast".equalsIgnoreCase(type)) {
                 String source = data.get("source") != null ? (String) data.get("source") : "???";
                 String name = data.get("name") != null ? (String) data.get("name") : "Unknown";
+                if (!mod.isInDPTB2 && source.equalsIgnoreCase("WPTB") && MC.player != null && name.equalsIgnoreCase(MC.player.getGameProfile().name())) {
+                    source = "LARP";
+                }
 
                 StringBuilder sb = new StringBuilder("§8[");
                 if (source.equalsIgnoreCase("DISC")) {
