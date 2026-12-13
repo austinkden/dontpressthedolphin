@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -42,7 +43,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 public class DPTB2Utils implements ClientModInitializer {	
 	public static final String MOD_ID = "dptb2-utils";
-	public static final String VERSION = "1.2.4";
+	public static final String VERSION = FabricLoader.getInstance()
+			.getModContainer(MOD_ID)
+			.map(c -> c.getMetadata().getVersion().getFriendlyString())
+			.orElse("1.2.5");
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
 	public ModConfigs config;
@@ -126,11 +130,11 @@ public class DPTB2Utils implements ClientModInitializer {
 	public static int checkMap(double x, double y, double z) {
 		// city: 124 7 -113 -> -1 72 140
 		if (x >= -1 && x <= 124 && y >= 7 && y <= 72 && z >= -113 && z <= 140) {
-			return 1;
+			return 2;
 		}
 		// wild west: -18 120 -108 -> -105 195 138
 		if (x >= -105 && x <= -18 && y >= 120 && y <= 195 && z >= -108 && z <= 138) {
-			return 2;
+			return 1;
 		}
 
 		return 0;

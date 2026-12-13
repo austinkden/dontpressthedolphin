@@ -113,6 +113,17 @@ public class ModConfigs {
         createNewConfig("buttonTimer.enabled", "false", Boolean.class);
         createNewConfig("buttonTimer.textShadow", "false", Boolean.class);
         createNewConfig("buttonTimer.renderBackground", "true", Boolean.class);
+        createNewConfig("buttonTimer.bgColor", "000000", String.class);
+        createNewConfig("buttonTimer.bgOpacity", "39", Integer.class);
+        createNewConfig("buttonTimer.renderBorder", "false", Boolean.class);
+        createNewConfig("buttonTimer.borderColor", "FFFFFF", String.class);
+        createNewConfig("buttonTimer.textColor", "FFFFFF", String.class);
+        createNewConfig("buttonTimer.padding", "4", Integer.class);
+        createNewConfig("buttonTimer.showLabel", "false", Boolean.class);
+        createNewConfig("buttonTimer.labelText", "Button: ", String.class);
+        createNewConfig("buttonTimer.showDecimals", "false", Boolean.class);
+        createNewConfig("buttonTimer.colorCoding", "true", Boolean.class);
+        createNewConfig("buttonTimer.hideWhenNA", "false", Boolean.class);
         createNewConfig("buttonTimer.posX", "0.5", Float.class);
         createNewConfig("buttonTimer.posY", "0.5", Float.class);
         createNewConfig("buttonTimer.scale", "1.0", Float.class);
@@ -120,7 +131,24 @@ public class ModConfigs {
         createNewConfig("itemCooldown.enabled", "false", Boolean.class);
         createNewConfig("itemCooldown.textShadow", "false", Boolean.class);
         createNewConfig("itemCooldown.renderBackground", "true", Boolean.class);
+        createNewConfig("itemCooldown.bgColor", "000000", String.class);
+        createNewConfig("itemCooldown.bgOpacity", "39", Integer.class);
+        createNewConfig("itemCooldown.renderBorder", "false", Boolean.class);
+        createNewConfig("itemCooldown.borderColor", "FFFFFF", String.class);
+        createNewConfig("itemCooldown.textColor", "FFFFFF", String.class);
+        createNewConfig("itemCooldown.padding", "5", Integer.class);
+        createNewConfig("itemCooldown.lineSpacing", "20", Integer.class);
         createNewConfig("itemCooldown.textAlign", "left", String.class);
+        createNewConfig("itemCooldown.showIcons", "true", Boolean.class);
+        createNewConfig("itemCooldown.showBars", "true", Boolean.class);
+        createNewConfig("itemCooldown.showText", "true", Boolean.class);
+        createNewConfig("itemCooldown.showDecimals", "false", Boolean.class);
+        createNewConfig("itemCooldown.barWidthScale", "1.0", Float.class);
+        createNewConfig("itemCooldown.barHeight", "8", Integer.class);
+        createNewConfig("itemCooldown.barColorStart", "55FF55", String.class);
+        createNewConfig("itemCooldown.barColorEnd", "FF5555", String.class);
+        createNewConfig("itemCooldown.barBgColor", "555555", String.class);
+        createNewConfig("itemCooldown.sortOrder", "added", String.class);
         createNewConfig("itemCooldown.posX", "0", Float.class);
         createNewConfig("itemCooldown.posY", "0.5", Float.class);
         createNewConfig("itemCooldown.scale", "1.0", Float.class);
@@ -128,6 +156,22 @@ public class ModConfigs {
         createNewConfig("microTimer.enabled", "false", Boolean.class);
         createNewConfig("microTimer.textShadow", "false", Boolean.class);
         createNewConfig("microTimer.renderBackground", "true", Boolean.class);
+        createNewConfig("microTimer.bgColor", "000000", String.class);
+        createNewConfig("microTimer.bgOpacity", "39", Integer.class);
+        createNewConfig("microTimer.renderBorder", "false", Boolean.class);
+        createNewConfig("microTimer.borderColor", "FFFFFF", String.class);
+        createNewConfig("microTimer.textColor", "FFFFFF", String.class);
+        createNewConfig("microTimer.padding", "4", Integer.class);
+        createNewConfig("microTimer.lineSpacing", "3", Integer.class);
+        createNewConfig("microTimer.textAlign", "left", String.class);
+        createNewConfig("microTimer.compactMode", "false", Boolean.class);
+        createNewConfig("microTimer.doorCountdown", "true", Boolean.class);
+        createNewConfig("microTimer.hideWhenNA", "false", Boolean.class);
+        createNewConfig("microTimer.showEvent", "true", Boolean.class);
+        createNewConfig("microTimer.showBlessing", "true", Boolean.class);
+        createNewConfig("microTimer.showTraffic", "true", Boolean.class);
+        createNewConfig("microTimer.showDoor", "true", Boolean.class);
+        createNewConfig("microTimer.showBank", "true", Boolean.class);
         createNewConfig("microTimer.posX", "0.25", Float.class);
         createNewConfig("microTimer.posY", "0.5", Float.class);
         createNewConfig("microTimer.scale", "1.0", Float.class);
@@ -144,10 +188,29 @@ public class ModConfigs {
         if (map == null || defaultMap == null) return null;
         Class<T> clazz = (Class<T>) propertyTypes.get(prop);
 
-        if (!map.containsKey(key)) {
+        if (!map.containsKey(key) || map.get(key) == null) {
             map.put(key, defaultMap.get(key));
         }
-        return DPTB2Utils.GSON.fromJson(map.get(key), clazz);
+        try {
+            T val = DPTB2Utils.GSON.fromJson(map.get(key), clazz);
+            if (val == null) {
+                map.put(key, defaultMap.get(key));
+                return DPTB2Utils.GSON.fromJson(defaultMap.get(key), clazz);
+            }
+            return val;
+        } catch (Exception e) {
+            map.put(key, defaultMap.get(key));
+            return DPTB2Utils.GSON.fromJson(defaultMap.get(key), clazz);
+        }
+    }
+
+    public void resetCategory(String category) {
+        Map<String, JsonElement>[] maps = getMap(category + ".enabled");
+        if (maps == null || maps[0] == null || maps[1] == null) return;
+        maps[0].clear();
+        for (Map.Entry<String, JsonElement> entry : maps[1].entrySet()) {
+            maps[0].put(entry.getKey(), entry.getValue().deepCopy());
+        }
     }
 
     public <T> T setConfig(String prop, T value) {
