@@ -4,18 +4,24 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.InteractionResult;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
 import weebify.dptb2utils.DPTB2Utils;
+import weebify.dptb2utils.gui.screen.HudLayoutScreen;
 import weebify.dptb2utils.gui.screen.ItemCooldownConfigScreen;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -52,7 +58,7 @@ public class ItemCooldownManager {
         }
     }
 
-    public static Map<String, Integer> currentCooldowns = new HashMap<>();
+    public static Map<String, Integer> currentCooldowns = new LinkedHashMap<>();
     public static String lastAdded = "";
     public static String lastRaycast = "";
     public static final List<String> RAYCAST_ITEMS = Arrays.asList("Freeze Ray", "Swap Crystal", "Lasso");
@@ -64,47 +70,38 @@ public class ItemCooldownManager {
     }
 
     public static boolean isInMap(double x, double y, double z) {
-        // city: 124 7 -113 -> -1 72 140
         if (x >= -1 && x <= 124 && y >= 7 && y <= 72 && z >= -113 && z <= 140) {
             return true;
         }
-        // wild west: -18 120 -108 -> -105 195 138
         if (x >= -105 && x <= -18 && y >= 120 && y <= 195 && z >= -108 && z <= 138) {
             return true;
         }
-
         return false;
     }
+
     public static boolean isInSpawn(double x, double y, double z) {
-        // city: -1 13 -115 -> 123 72 -85
-        // near spawn: 56 17 -85 -> 66 31 -66
         if (x >= -1 && x <= 123 && y >= 13 && y <= 72 && z >= -115 && z <= -85) {
             return true;
         }
         if (x >= 56 && x <= 66 && y >= 17 && y <= 31 && z >= -85 && z <= -66) {
             return true;
         }
-        // wild west: -105 144 -115 -> -19 194 -80
-        // near spawn: -67 144 -80 -> -57 158 -60
         if (x >= -105 && x <= -19 && y >= 144 && y <= 194 && z >= -115 && z <= -80) {
             return true;
         }
         if (x >= -67 && x <= -57 && y >= 144 && y <= 158 && z >= -80 && z <= -60) {
             return true;
         }
-
         return false;
     }
+
     public static boolean isInPkCiv(double x, double y, double z) {
-        // city: -1 19 -85 -> 55 72 -67
         if (x >= -1 && x <= 55 && y >= 19 && y <= 72 && z >= -85 && z <= -67) {
             return true;
         }
-        // wild west: -68 194 -75 -> -105 144 -62 (GUESSWORK)
         if (x >= -105 && x <= -68 && y >= 144 && y <= 194 && z >= -75 && z <= -62) {
             return true;
         }
-
         return false;
     }
 
@@ -116,18 +113,141 @@ public class ItemCooldownManager {
     }
 
     public static Map<String, Integer> generateRandomCooldowns() {
-        Map<String, Integer> randomCooldowns = new HashMap<>();
+        Map<String, Integer> randomCooldowns = new LinkedHashMap<>();
         for (String itemName : Items.NAME_MAP.keySet()) {
             if (Math.random() > 0.6) {
-                randomCooldowns.put(itemName, (int) (Items.NAME_MAP.get(itemName).cooldown*Math.random()));
+                randomCooldowns.put(itemName, (int) (Items.NAME_MAP.get(itemName).cooldown * Math.random()));
             }
         }
         if (randomCooldowns.isEmpty()) {
-            String itemName = Items.NAME_MAP.get(Items.NAME_MAP.keySet().stream().toList().get((int)(Math.random()*Items.NAME_MAP.size()))).name;
-            int randomTicks = (int)(Math.random() * 400);
+            String itemName = Items.NAME_MAP.get(Items.NAME_MAP.keySet().stream().toList().get((int) (Math.random() * Items.NAME_MAP.size()))).name;
+            int randomTicks = (int) (Math.random() * 400);
             randomCooldowns.put(itemName, randomTicks);
         }
         return randomCooldowns;
+    }
+
+    public static List<Map.Entry<String, Integer>> getOrderedCooldowns(Map<String, Integer> source, String sortOrder) {
+        List<Map.Entry<String, Integer>> list = new ArrayList<>(source.entrySet());
+        if ("shortest".equals(sortOrder)) {
+            list.sort(Comparator.comparingInt(Map.Entry::getValue));
+        } else if ("longest".equals(sortOrder)) {
+            list.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
+        }
+        return list;
+    }
+
+    public static int[] computeDimensions(Font font, Map<String, Integer> cooldowns, DPTB2Utils mod) {
+        int padding = Mth.clamp(mod.getIntConfig("itemCooldown.padding"), 0, 12);
+        int lineSpacing = Mth.clamp(mod.getIntConfig("itemCooldown.lineSpacing"), 16, 28);
+        boolean showIcons = mod.getBoolConfig("itemCooldown.showIcons");
+        boolean showBars = mod.getBoolConfig("itemCooldown.showBars");
+        boolean showText = mod.getBoolConfig("itemCooldown.showText");
+        boolean showDecimals = mod.getBoolConfig("itemCooldown.showDecimals");
+        float barScale = Mth.clamp(mod.getFloatConfig("itemCooldown.barWidthScale"), 0.5f, 2.0f);
+
+        int maxWidth = padding * 2;
+        for (Map.Entry<String, Integer> entry : cooldowns.entrySet()) {
+            Items item = Items.NAME_MAP.get(entry.getKey());
+            if (item == null) continue;
+            int rowWidth = padding * 2;
+            if (showIcons) {
+                rowWidth += 16;
+                if (showBars || showText) rowWidth += 4;
+            }
+            if (showBars) {
+                int barWidth = Math.max(10, Math.round(0.2f * item.cooldown * barScale));
+                rowWidth += barWidth;
+                if (showText) rowWidth += 6;
+            }
+            if (showText) {
+                rowWidth += font.width(HudStyle.formatSeconds(entry.getValue(), showDecimals));
+            }
+            maxWidth = Math.max(maxWidth, rowWidth);
+        }
+        if (maxWidth < 20) maxWidth = 20;
+        int totalHeight = Math.max(16, cooldowns.size() * lineSpacing + padding * 2 - (lineSpacing - 16));
+        return new int[]{maxWidth, totalHeight};
+    }
+
+    public static void renderCooldownRows(GuiGraphics graphics, Font font, Map<String, Integer> cooldowns, DPTB2Utils mod, int maxWidth, int totalHeight) {
+        int padding = Mth.clamp(mod.getIntConfig("itemCooldown.padding"), 0, 12);
+        int lineSpacing = Mth.clamp(mod.getIntConfig("itemCooldown.lineSpacing"), 16, 28);
+        boolean alignLeft = "left".equals(mod.getStringConfig("itemCooldown.textAlign"));
+        boolean showIcons = mod.getBoolConfig("itemCooldown.showIcons");
+        boolean showBars = mod.getBoolConfig("itemCooldown.showBars");
+        boolean showText = mod.getBoolConfig("itemCooldown.showText");
+        boolean showDecimals = mod.getBoolConfig("itemCooldown.showDecimals");
+        boolean textShadow = mod.getBoolConfig("itemCooldown.textShadow");
+        float barScale = Mth.clamp(mod.getFloatConfig("itemCooldown.barWidthScale"), 0.5f, 2.0f);
+        int barHeight = Mth.clamp(mod.getIntConfig("itemCooldown.barHeight"), 4, 14);
+        int barStartColor = HudStyle.parseArgb(mod.getStringConfig("itemCooldown.barColorStart"), 0x55FF55);
+        int barEndColor = HudStyle.parseArgb(mod.getStringConfig("itemCooldown.barColorEnd"), 0xFF5555);
+        int barBgColor = HudStyle.parseArgb(mod.getStringConfig("itemCooldown.barBgColor"), 0x555555);
+        int textColor = HudStyle.getTextColor(mod, "itemCooldown");
+
+        if (mod.getBoolConfig("itemCooldown.renderBackground")) {
+            graphics.fill(
+                    alignLeft ? 0 : -maxWidth,
+                    0,
+                    alignLeft ? maxWidth : 0,
+                    totalHeight,
+                    HudStyle.getBgColor(mod, "itemCooldown")
+            );
+        }
+
+        if (mod.getBoolConfig("itemCooldown.renderBorder")) {
+            int left = alignLeft ? 0 : -maxWidth;
+            int right = alignLeft ? maxWidth : 0;
+            int borderColor = HudStyle.getBorderColor(mod, "itemCooldown");
+            graphics.fill(left, 0, right, 1, borderColor);
+            graphics.fill(left, totalHeight - 1, right, totalHeight, borderColor);
+            graphics.fill(left, 0, left + 1, totalHeight, borderColor);
+            graphics.fill(right - 1, 0, right, totalHeight, borderColor);
+        }
+
+        List<Map.Entry<String, Integer>> ordered = getOrderedCooldowns(cooldowns, mod.getStringConfig("itemCooldown.sortOrder"));
+        int i = 0;
+        for (Map.Entry<String, Integer> entry : ordered) {
+            Items item = Items.NAME_MAP.get(entry.getKey());
+            if (item == null) continue;
+            int ticksLeft = entry.getValue();
+
+            int y = padding + i * lineSpacing;
+            int cursorX = alignLeft ? padding : -padding;
+
+            if (showIcons) {
+                int iconX = alignLeft ? cursorX : cursorX - 16;
+                graphics.blit(RenderPipelines.GUI_TEXTURED, item.texture, iconX, y, 0, 0, 16, 16, 16, 16);
+                cursorX = alignLeft ? iconX + 20 : iconX - 4;
+            }
+
+            if (showBars) {
+                int barWidth = Math.max(10, Math.round(0.2f * item.cooldown * barScale));
+                int barX = alignLeft ? cursorX : cursorX - barWidth;
+                int barY = y + (16 - barHeight) / 2;
+                float progress = (float) ticksLeft / item.cooldown;
+                int filled = Math.round(barWidth * progress);
+                int barColor = HudStyle.lerpColor(barStartColor, barEndColor, progress);
+
+                graphics.fill(barX, barY, barX + barWidth, barY + barHeight, barBgColor);
+                if (alignLeft) {
+                    graphics.fill(barX, barY, barX + filled, barY + barHeight, barColor);
+                } else {
+                    graphics.fill(barX + barWidth - filled, barY, barX + barWidth, barY + barHeight, barColor);
+                }
+                cursorX = alignLeft ? barX + barWidth + 6 : barX - 6;
+            }
+
+            if (showText) {
+                String text = HudStyle.formatSeconds(ticksLeft, showDecimals);
+                int textX = alignLeft ? cursorX : cursorX - font.width(text);
+                int textY = y + (16 - font.lineHeight) / 2;
+                graphics.drawString(font, text, textX, textY, textColor, textShadow);
+            }
+
+            i++;
+        }
     }
 
     public static void initialize() {
@@ -163,7 +283,7 @@ public class ItemCooldownManager {
                 } else {
                     currentCooldowns.remove(itemName);
                     if (ItemCooldownManager.RAYCAST_ITEMS.contains(itemName)) {
-                        lastRaycast = ""; // probably useless actually but i dont wanna think rn
+                        lastRaycast = "";
                     }
                 }
             }
@@ -180,95 +300,25 @@ public class ItemCooldownManager {
         Minecraft mc = Minecraft.getInstance();
         DPTB2Utils mod = DPTB2Utils.getInstance();
 
-        if (mod.isInDPTB2 && mod.getBoolConfig("itemCooldown.enabled") && !currentCooldowns.isEmpty() && !(mc.screen instanceof ItemCooldownConfigScreen)) {
+        if (mod.isInDPTB2 && mod.getBoolConfig("itemCooldown.enabled")
+                && !currentCooldowns.isEmpty()
+                && !(mc.screen instanceof ItemCooldownConfigScreen)
+                && !(mc.screen instanceof HudLayoutScreen)) {
             int width = mc.getWindow().getGuiScaledWidth();
             int height = mc.getWindow().getGuiScaledHeight();
-            int posX = (int)(mod.getFloatConfig("itemCooldown.posX")*width);
-            int posY = (int)(mod.getFloatConfig("itemCooldown.posY")*height);
+            int posX = (int) (mod.getFloatConfig("itemCooldown.posX") * width);
+            int posY = (int) (mod.getFloatConfig("itemCooldown.posY") * height);
             float scale = Math.max(0.5f, Math.min(2.5f, mod.getFloatConfig("itemCooldown.scale")));
-            int padding = 5;
-            int lineHeight = 20;
-            int maxWidth = 0;
-            int totalHeight = currentCooldowns.size() * lineHeight + padding;
 
-            boolean alignLeft = mod.getStringConfig("itemCooldown.textAlign").equals("left");
-
-            for (Map.Entry<String, Integer> entry : currentCooldowns.entrySet()) {
-                String itemName = entry.getKey();
-                int ticksLeft = entry.getValue();
-                Items item = Items.NAME_MAP.get(itemName);
-                int barWidth = (int) (0.2 * item.cooldown);
-                int textWidth = mc.font.width((ticksLeft / 20) + "s");
-                maxWidth = Math.max(maxWidth, padding + 20 + barWidth + 6 + textWidth + padding);
-            }
+            int[] dims = computeDimensions(mc.font, currentCooldowns, mod);
 
             graphics.pose().pushMatrix();
             graphics.pose().translate(posX, posY);
             graphics.pose().scale(scale, scale);
 
-            if (mod.getBoolConfig("itemCooldown.renderBackground")) {
-                graphics.fill(
-                        alignLeft ? 0 : -maxWidth,
-                        0,
-                        alignLeft ? maxWidth : 0,
-                        totalHeight,
-                        0x63000000
-                );
-            }
-
-            int i = 0;
-            for (Map.Entry<String, Integer> entry : currentCooldowns.entrySet()) {
-                String itemName = entry.getKey();
-                int ticksLeft = entry.getValue();
-                Items item = Items.NAME_MAP.get(itemName);
-
-                int x = alignLeft ? padding : -padding - 16;
-                int y = padding + i * lineHeight;
-                graphics.blit(RenderPipelines.GUI_TEXTURED, item.texture, x, y, 0, 0, 16, 16, 16, 16);
-
-                int barWidth = (int) (0.2 * Items.NAME_MAP.get(itemName).cooldown);
-                int barHeight = 8;
-                int barX = alignLeft ? x + 20 : x - 4 - barWidth;
-                int barY = y + 4;
-                int total = item.cooldown;
-                float progress = (float)ticksLeft / total;
-                int filled = (int)(barWidth * progress);
-                graphics.fill(barX, barY, barX + barWidth, barY + barHeight, 0xFF555555);
-                if (alignLeft) graphics.fill(barX, barY, barX + filled, barY + barHeight, lerpColor(0xFF55FF55, 0xFFFF5555, progress));
-                else graphics.fill(barX + barWidth - filled, barY, barX + barWidth, barY + barHeight, lerpColor(0xFF55FF55, 0xFFFF5555, progress));
-
-                int seconds = ticksLeft / 20;
-                String text = seconds + "s";
-                int textX = alignLeft ? barX + barWidth + 6 : barX - 6 - mc.font.width(text);
-                graphics.drawString(mc.font, text, textX, barY, 0xFFFFFFFF, mod.getBoolConfig("itemCooldown.textShadow"));
-
-                i++;
-            }
+            renderCooldownRows(graphics, mc.font, currentCooldowns, mod, dims[0], dims[1]);
 
             graphics.pose().popMatrix();
         }
-    }
-
-    // thanks gpt
-    private static int lerpColor(int startColor, int endColor, float t) {
-        // Clamp t between 0 and 1
-        t = Math.max(0.0f, Math.min(1.0f, t));
-
-        int a1 = (startColor >> 24) & 0xFF;
-        int r1 = (startColor >> 16) & 0xFF;
-        int g1 = (startColor >> 8) & 0xFF;
-        int b1 = startColor & 0xFF;
-
-        int a2 = (endColor >> 24) & 0xFF;
-        int r2 = (endColor >> 16) & 0xFF;
-        int g2 = (endColor >> 8) & 0xFF;
-        int b2 = endColor & 0xFF;
-
-        int a = (int)(a1 + (a2 - a1) * t);
-        int r = (int)(r1 + (r2 - r1) * t);
-        int g = (int)(g1 + (g2 - g1) * t);
-        int b = (int)(b1 + (b2 - b1) * t);
-
-        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 }

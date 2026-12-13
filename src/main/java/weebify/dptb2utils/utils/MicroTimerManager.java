@@ -3,20 +3,22 @@ package weebify.dptb2utils.utils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.CommonColors;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-
+import net.minecraft.util.Mth;
 import weebify.dptb2utils.DPTB2Utils;
+import weebify.dptb2utils.gui.screen.HudLayoutScreen;
 import weebify.dptb2utils.gui.screen.MicroTimerConfigScreen;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class MicroTimerManager {
+    public static final int DOOR_CYCLE_TICKS = 12000;
+
     public static int eventTimer = -1;
     public static int trafficTimer = -1;
     public static int doorTimer = -1;
@@ -44,6 +46,7 @@ public class MicroTimerManager {
     public static final String trafficPrefix = "Traffic light: ";
     public static final String doorPrefix = "Door: ";
     public static final String bankPrefix = "Bank: ";
+
     public static String[] EVENTS_LIST = {
             "§7§lMAYHEM",
             "§f§lDISABLED",
@@ -61,79 +64,45 @@ public class MicroTimerManager {
             "§c§lCLOSED"
     };
 
-
     public static String eventTickToTime(int ticks) {
-        if (ticks < 0) {
-            return "N/A";
-        }
-
-        int seconds = ticks / 20;
-        int minutes = seconds / 60;
-        seconds %= 60;
-        int hours = minutes / 60;
-        minutes %= 60;
-
-        String timeString = hours > 0 ? String.format("%02d:%02d:%02d", hours, minutes, seconds) : String.format("%02d:%02d", minutes, seconds);
-
-
+        if (ticks < 0) return "N/A";
+        String timeString = HudStyle.formatTicks(ticks, false);
         if (ticks >= 6000) return "§c" + timeString;
-        else if (ticks >= 5100) return "§6" + timeString;
-        else if (ticks >= 4200) return "§e" + timeString;
+        if (ticks >= 5100) return "§6" + timeString;
+        if (ticks >= 4200) return "§e" + timeString;
         return timeString;
     }
 
     public static String trafficTickToTime(int ticks, boolean isGreen) {
-        if (ticks < 0) {
-            return "N/A";
-        }
-
-        int seconds = ticks / 20;
-        int minutes = seconds / 60;
-        seconds %= 60;
-        int hours = minutes / 60;
-        minutes %= 60;
-
-        String timeString = hours > 0 ? String.format("%02d:%02d:%02d", hours, minutes, seconds) : String.format("%02d:%02d", minutes, seconds);
-
+        if (ticks < 0) return "N/A";
+        String timeString = HudStyle.formatTicks(ticks, false);
         if (!isGreen) return "§c" + timeString;
-
         if (ticks <= 160) return "§6" + timeString;
         if (ticks <= 320) return "§e" + timeString;
         return timeString;
     }
 
     public static String doorTickToTime(int ticks) {
-        if (ticks < 0) {
-            return "N/A";
+        if (ticks < 0) return "N/A";
+        boolean countdown = DPTB2Utils.getInstance().getBoolConfig("microTimer.doorCountdown");
+        if (countdown) {
+            int remaining = Math.max(0, DOOR_CYCLE_TICKS - ticks);
+            String timeString = HudStyle.formatTicks(remaining, false);
+            if (remaining <= 0) return "§c" + timeString;
+            if (remaining <= 900) return "§6" + timeString;
+            if (remaining <= 1800) return "§e" + timeString;
+            return timeString;
         }
-
-        int seconds = ticks / 20;
-        int minutes = seconds / 60;
-        seconds %= 60;
-        int hours = minutes / 60;
-        minutes %= 60;
-
-        String timeString = hours > 0 ? String.format("%02d:%02d:%02d", hours, minutes, seconds) : String.format("%02d:%02d", minutes, seconds);
-
+        String timeString = HudStyle.formatTicks(ticks, false);
         if (ticks >= 12000) return "§c" + timeString;
-        else if (ticks >= 11100) return "§6" + timeString;
-        else if (ticks >= 10200) return "§e" + timeString;
+        if (ticks >= 11100) return "§6" + timeString;
+        if (ticks >= 10200) return "§e" + timeString;
         return timeString;
     }
 
     public static String blessingTickToTime(int ticks) {
-        if (ticks < 0) {
-            return "N/A";
-        }
-
-        int seconds = ticks / 20;
-        int minutes = seconds / 60;
-        seconds %= 60;
-        int hours = minutes / 60;
-        minutes %= 60;
-
-        String timeString = hours > 0 ? String.format("%02d:%02d:%02d", hours, minutes, seconds) : String.format("%02d:%02d", minutes, seconds);
-
+        if (ticks < 0) return "N/A";
+        String timeString = HudStyle.formatTicks(ticks, false);
         if (ticks <= 60) return "§c" + timeString;
         if (ticks <= 100) return "§6" + timeString;
         if (ticks <= 200) return "§e" + timeString;
@@ -141,20 +110,90 @@ public class MicroTimerManager {
     }
 
     public static String bankTickToTime(int ticks) {
-        if (ticks < 0) {
-            return "N/A";
-        }
-
-        int seconds = ticks / 20;
-        int minutes = seconds / 60;
-        seconds %= 60;
-        int hours = minutes / 60;
-        minutes %= 60;
-
-        String timeString = hours > 0 ? String.format("%02d:%02d:%02d", hours, minutes, seconds) : String.format("%02d:%02d", minutes, seconds);
-
+        if (ticks < 0) return "N/A";
+        String timeString = HudStyle.formatTicks(ticks, false);
         if (ticks <= 20) return "§a" + timeString;
         return timeString;
+    }
+
+    public static List<String> buildLines(
+            DPTB2Utils mod,
+            int currentMap,
+            int eventTicks, String eventName,
+            int blessingTicks,
+            int trafficTicks, String trafficStatus,
+            int doorTicks, String doorStatus,
+            int bankTicks, String bankStatusStr,
+            boolean previewMode
+    ) {
+        boolean compact = mod.getBoolConfig("microTimer.compactMode");
+        boolean hideNA = !previewMode && mod.getBoolConfig("microTimer.hideWhenNA");
+
+        String ePrefix = compact ? "Event: " : eventPrefix;
+        String bPrefix = compact ? "Blessing: " : blessingPrefix;
+        String tPrefix = compact ? "Traffic: " : trafficPrefix;
+        String dPrefix = compact ? "Door: " : doorPrefix;
+        String kPrefix = compact ? "Bank: " : bankPrefix;
+
+        List<String> lines = new ArrayList<>();
+
+        if (mod.getBoolConfig("microTimer.showEvent") && (!hideNA || eventTicks >= 0)) {
+            lines.add(String.format("%s%s§r (%s§r)", ePrefix, eventName, eventTickToTime(eventTicks)));
+        }
+        if (mod.getBoolConfig("microTimer.showBlessing") && (!hideNA || blessingTicks >= 0)) {
+            lines.add(String.format("%s%s", bPrefix, blessingTickToTime(blessingTicks)));
+        }
+
+        boolean showTrafficDoor = previewMode || currentMap == 2;
+        boolean showBank = previewMode || currentMap == 1;
+
+        if (showTrafficDoor) {
+            if (mod.getBoolConfig("microTimer.showTraffic") && (!hideNA || trafficTicks >= 0)) {
+                lines.add(String.format("%s%s§r (%s§r)", tPrefix, trafficStatus, trafficTickToTime(trafficTicks, !"§c§lRED".equals(trafficStatus))));
+            }
+            if (mod.getBoolConfig("microTimer.showDoor") && (!hideNA || doorTicks >= 0)) {
+                lines.add(String.format("%s%s§r (%s§r)", dPrefix, doorStatus, doorTickToTime(doorTicks)));
+            }
+        }
+        if (showBank) {
+            if (mod.getBoolConfig("microTimer.showBank") && (!hideNA || bankTicks >= 0)) {
+                lines.add(String.format("%s%s§r (%s§r)", kPrefix, bankTickToTime(bankTicks), bankStatusStr));
+            }
+        }
+
+        return lines;
+    }
+
+    public static void renderLines(GuiGraphics graphics, Font font, List<String> lines, DPTB2Utils mod, int boxW, int boxH) {
+        int padding = Mth.clamp(mod.getIntConfig("microTimer.padding"), 0, 12);
+        int lineSpacing = Mth.clamp(mod.getIntConfig("microTimer.lineSpacing"), 0, 10);
+        String align = mod.getStringConfig("microTimer.textAlign");
+        int textColor = HudStyle.getTextColor(mod, "microTimer");
+        boolean textShadow = mod.getBoolConfig("microTimer.textShadow");
+
+        if (mod.getBoolConfig("microTimer.renderBackground")) {
+            graphics.fill(0, 0, boxW, boxH, HudStyle.getBgColor(mod, "microTimer"));
+        }
+
+        if (mod.getBoolConfig("microTimer.renderBorder")) {
+            int borderColor = HudStyle.getBorderColor(mod, "microTimer");
+            graphics.fill(0, 0, boxW, 1, borderColor);
+            graphics.fill(0, boxH - 1, boxW, boxH, borderColor);
+            graphics.fill(0, 0, 1, boxH, borderColor);
+            graphics.fill(boxW - 1, 0, boxW, boxH, borderColor);
+        }
+
+        int cursorY = padding;
+        for (String line : lines) {
+            int lineW = font.width(line);
+            int drawX = switch (align) {
+                case "center" -> (boxW - lineW) / 2;
+                case "right" -> boxW - padding - lineW;
+                default -> padding;
+            };
+            graphics.drawString(font, line, drawX, cursorY, textColor, textShadow);
+            cursorY += font.lineHeight + lineSpacing;
+        }
     }
 
     public static void initialize() {
@@ -192,80 +231,45 @@ public class MicroTimerManager {
         );
     }
 
-    private static void addLine(GuiGraphics graphics, int posX, int cursorY, String line) {
-        Minecraft mc = Minecraft.getInstance();
-        DPTB2Utils mod = DPTB2Utils.getInstance();
-        graphics.drawString(
-                mc.font, line,
-                posX + 4,
-                cursorY,
-                CommonColors.WHITE,
-                mod.getBoolConfig("microTimer.textShadow")
-        );
-    }
-
     private static void renderMicroTimer(GuiGraphics graphics, DeltaTracker renderTickCounter) {
         Minecraft mc = Minecraft.getInstance();
         DPTB2Utils mod = DPTB2Utils.getInstance();
 
-        if (mod.isInDPTB2 && mod.getBoolConfig("microTimer.enabled") && !(mc.screen instanceof MicroTimerConfigScreen)) {
+        if (mod.isInDPTB2 && mod.getBoolConfig("microTimer.enabled")
+                && !(mc.screen instanceof MicroTimerConfigScreen)
+                && !(mc.screen instanceof HudLayoutScreen)) {
+            List<String> lines = buildLines(
+                    mod, mod.currentMap,
+                    eventTimer, lastEvent,
+                    blessingTimer,
+                    trafficTimer, currentTraffic,
+                    doorTimer, currentDoor,
+                    bankTimer, bankStatus,
+                    false
+            );
+            if (lines.isEmpty()) return;
+
             int width = mc.getWindow().getGuiScaledWidth();
             int height = mc.getWindow().getGuiScaledHeight();
-            int posX = (int)(mod.getFloatConfig("microTimer.posX")*width);
-            int posY = (int)(mod.getFloatConfig("microTimer.posY")*height);
+            int posX = (int) (mod.getFloatConfig("microTimer.posX") * width);
+            int posY = (int) (mod.getFloatConfig("microTimer.posY") * height);
             float scale = Math.max(0.5f, Math.min(2.5f, mod.getFloatConfig("microTimer.scale")));
 
-            String eventTime = MicroTimerManager.eventTickToTime(MicroTimerManager.eventTimer);
-            String trafficTime = MicroTimerManager.trafficTickToTime(MicroTimerManager.trafficTimer, !MicroTimerManager.currentTraffic.equals("§c§lRED"));
-            String doorTime = MicroTimerManager.doorTickToTime(MicroTimerManager.doorTimer);
-            String blessingTime = MicroTimerManager.blessingTickToTime(MicroTimerManager.blessingTimer);
-            String bankTime = MicroTimerManager.bankTickToTime(MicroTimerManager.bankTimer);
+            int padding = Mth.clamp(mod.getIntConfig("microTimer.padding"), 0, 12);
+            int lineSpacing = Mth.clamp(mod.getIntConfig("microTimer.lineSpacing"), 0, 10);
 
-            boolean showTrafficDoor = mod.currentMap == 2;
-            boolean showBank = mod.currentMap == 1;
-
-            List<Integer> lineWidths = new ArrayList<>();
-            lineWidths.add(mc.font.width(String.format("%s%s§r (%s§r)", eventPrefix, lastEvent, eventTime)));
-            lineWidths.add(mc.font.width(String.format("%s%s", blessingPrefix, blessingTime)));
-
-            if (showTrafficDoor) {
-                lineWidths.add(mc.font.width(String.format("%s%s§r (%s§r)", trafficPrefix, currentTraffic, trafficTime)));
-                lineWidths.add(mc.font.width(String.format("%s%s§r (%s§r)", doorPrefix, currentDoor, doorTime)));
-            } else if (showBank) {
-                lineWidths.add(mc.font.width(String.format("%s%s§r (%s§r)", bankPrefix, bankTime, bankStatus)));
+            int maxLineW = 0;
+            for (String line : lines) {
+                maxLineW = Math.max(maxLineW, mc.font.width(line));
             }
-            int widgetWidth = Collections.max(lineWidths);
-            int lineCount = 2 + (showTrafficDoor ? 2 : 0) + (showBank ? 1 : 0);
-            int widgetHeight = lineCount * (mc.font.lineHeight + 3) + 5;
+            int boxW = maxLineW + padding * 2;
+            int boxH = lines.size() * mc.font.lineHeight + Math.max(0, lines.size() - 1) * lineSpacing + padding * 2;
 
             graphics.pose().pushMatrix();
             graphics.pose().translate(posX, posY);
             graphics.pose().scale(scale, scale);
 
-            if (mod.getBoolConfig("microTimer.renderBackground")) {
-                graphics.fill(
-                        0,
-                        0,
-                        widgetWidth + 8,
-                        widgetHeight,
-                        0x63000000
-                );
-            }
-
-            int cursorY = 4;
-            addLine(graphics, 0, cursorY, String.format("%s%s§r (%s§r)", eventPrefix, lastEvent, eventTime));
-            cursorY += mc.font.lineHeight + 3;
-            addLine(graphics, 0, cursorY, String.format("%s%s", blessingPrefix, blessingTime));
-
-            if (showTrafficDoor) {
-                cursorY += mc.font.lineHeight + 3;
-                addLine(graphics, 0, cursorY, String.format("%s%s§r (%s§r)", trafficPrefix, currentTraffic, trafficTime));
-                cursorY += mc.font.lineHeight + 3;
-                addLine(graphics, 0, cursorY, String.format("%s%s§r (%s§r)", doorPrefix, currentDoor, doorTime));
-            } else if (showBank) {
-                cursorY += mc.font.lineHeight + 3;
-                addLine(graphics, 0, cursorY, String.format("%s%s§r (%s§r)", bankPrefix, bankTime, bankStatus));
-            }
+            renderLines(graphics, mc.font, lines, mod, boxW, boxH);
 
             graphics.pose().popMatrix();
         }
