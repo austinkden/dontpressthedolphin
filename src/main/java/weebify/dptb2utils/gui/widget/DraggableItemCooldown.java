@@ -1,12 +1,9 @@
 package weebify.dptb2utils.gui.widget;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import weebify.dptb2utils.DPTB2Utils;
 import weebify.dptb2utils.utils.ItemCooldownManager;
@@ -19,41 +16,38 @@ public class DraggableItemCooldown extends AbstractWidget {
 
     private static final int HANDLE_RADIUS = 5;
     private static final int HANDLE_DRAW = 2;
-    private static final int padding = 5;
-    private static final int lineHeight = 20;
+    private static final int SNAP_THRESHOLD = 4;
 
     private boolean dragging = false;
     private Corner resizingCorner = Corner.NONE;
     private int dragOffsetX, dragOffsetY;
     private float anchorCornerX, anchorCornerY;
+    private boolean snappedX = false;
+    private boolean snappedY = false;
 
     private final Map<String, Integer> itemCooldowns;
-    public final int baseWidth;
-    public final int baseHeight;
+    public int baseWidth;
+    public int baseHeight;
     public float relX, relY;
     public float scale;
     private Consumer<Float> onScaleChange;
 
     public DraggableItemCooldown(float relX, float relY, float scale, Map<String, Integer> itemCooldowns) {
-        super(0, 0, 0, 0, Component.nullToEmpty(""));
-        int maxWidth = 0;
-        for (String itemName : itemCooldowns.keySet()) {
-            int ticksLeft = itemCooldowns.get(itemName);
-            ItemCooldownManager.Items item = ItemCooldownManager.Items.NAME_MAP.get(itemName);
-            int barWidth = (int) (0.2 * item.cooldown);
-            int textWidth = Minecraft.getInstance().font.width((ticksLeft / 20) + "s");
-            maxWidth = Math.max(maxWidth, padding + 20 + barWidth + 6 + textWidth + padding);
-        }
-        int totalHeight = itemCooldowns.size() * lineHeight + padding;
-
-        this.baseWidth = maxWidth;
-        this.baseHeight = totalHeight;
-        this.setWidth(maxWidth);
-        this.setHeight(totalHeight);
+        super(0, 0, 20, 20, Component.nullToEmpty(""));
+        this.itemCooldowns = itemCooldowns;
         this.relX = relX;
         this.relY = relY;
         this.scale = HudScaleSliderWidget.snapAndClamp(scale);
-        this.itemCooldowns = itemCooldowns;
+        this.refreshDimensions();
+    }
+
+    public void refreshDimensions() {
+        DPTB2Utils mod = DPTB2Utils.getInstance();
+        int[] dims = ItemCooldownManager.computeDimensions(Minecraft.getInstance().font, itemCooldowns, mod);
+        this.baseWidth = dims[0];
+        this.baseHeight = dims[1];
+        this.setWidth(this.baseWidth);
+        this.setHeight(this.baseHeight);
     }
 
     public void setOnScaleChange(Consumer<Float> onScaleChange) {
@@ -67,8 +61,15 @@ public class DraggableItemCooldown extends AbstractWidget {
     }
 
     public void updatePosition(int screenWidth, int screenHeight) {
+        refreshDimensions();
         this.setX((int) (screenWidth * relX));
         this.setY((int) (screenHeight * relY));
+        clampAndSync(screenWidth, screenHeight);
+    }
+
+    public void nudge(int dx, int dy, int screenWidth, int screenHeight) {
+        this.setX(this.getX() + dx);
+        this.setY(this.getY() + dy);
         clampAndSync(screenWidth, screenHeight);
     }
 
@@ -120,53 +121,22 @@ public class DraggableItemCooldown extends AbstractWidget {
 
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+        refreshDimensions();
         Minecraft mc = Minecraft.getInstance();
         DPTB2Utils mod = DPTB2Utils.getInstance();
-        boolean alignLeft = isAlignLeft();
+
+        if (dragging) {
+            int sw = mc.getWindow().getGuiScaledWidth();
+            int sh = mc.getWindow().getGuiScaledHeight();
+            if (snappedX) graphics.fill(sw / 2, 0, sw / 2 + 1, sh, 0x6655FFFF);
+            if (snappedY) graphics.fill(0, sh / 2, sw, sh / 2 + 1, 0x6655FFFF);
+        }
 
         graphics.pose().pushPose();
         graphics.pose().translate(getX(), getY(), 0);
         graphics.pose().scale(scale, scale, 1.0f);
 
-        if (mod.getBoolConfig("itemCooldown.renderBackground")) {
-            graphics.fill(
-                    alignLeft ? 0 : -baseWidth,
-                    0,
-                    alignLeft ? baseWidth : 0,
-                    baseHeight,
-                    0x63000000
-            );
-        }
-
-        int i = 0;
-        for (Map.Entry<String, Integer> entry : itemCooldowns.entrySet()) {
-            String itemName = entry.getKey();
-            int ticksLeft = entry.getValue();
-            ItemCooldownManager.Items item = ItemCooldownManager.Items.NAME_MAP.get(itemName);
-
-            int x = alignLeft ? padding : -padding - 16;
-            int y = padding + i * lineHeight;
-            graphics.blit(RenderType::guiTextured, item.texture, x, y, 0, 0, 16, 16, 16, 16);
-
-            int barWidth = (int) (0.2 * item.cooldown);
-            int barHeight = 8;
-            int barX = alignLeft ? x + 20 : x - 4 - barWidth;
-            int barY = y + 4;
-            int total = item.cooldown;
-            float progress = (float) ticksLeft / total;
-            int filled = (int) (barWidth * progress);
-
-            graphics.fill(barX, barY, barX + barWidth, barY + barHeight, 0xFF555555);
-            if (alignLeft) graphics.fill(barX, barY, barX + filled, barY + barHeight, lerpColor(0xFF55FF55, 0xFFFF5555, progress));
-            else graphics.fill(barX + barWidth - filled, barY, barX + barWidth, barY + barHeight, lerpColor(0xFF55FF55, 0xFFFF5555, progress));
-
-            int seconds = ticksLeft / 20;
-            String text = seconds + "s";
-            int textX = alignLeft ? barX + barWidth + 6 : barX - 6 - mc.font.width(text);
-            graphics.drawString(mc.font, text, textX, barY, 0xFFFFFFFF, mod.getBoolConfig("itemCooldown.textShadow"));
-
-            i++;
-        }
+        ItemCooldownManager.renderCooldownRows(graphics, mc.font, itemCooldowns, mod, baseWidth, baseHeight);
 
         graphics.pose().popPose();
 
@@ -190,27 +160,6 @@ public class DraggableItemCooldown extends AbstractWidget {
     private static void drawHandle(GuiGraphics graphics, int cx, int cy, boolean active) {
         int color = active ? 0xFFFFFF55 : 0xFFFFFFFF;
         graphics.fill(cx - HANDLE_DRAW, cy - HANDLE_DRAW, cx + HANDLE_DRAW, cy + HANDLE_DRAW, color);
-    }
-
-    private static int lerpColor(int startColor, int endColor, float t) {
-        t = Math.max(0.0f, Math.min(1.0f, t));
-
-        int a1 = (startColor >> 24) & 0xFF;
-        int r1 = (startColor >> 16) & 0xFF;
-        int g1 = (startColor >> 8) & 0xFF;
-        int b1 = startColor & 0xFF;
-
-        int a2 = (endColor >> 24) & 0xFF;
-        int r2 = (endColor >> 16) & 0xFF;
-        int g2 = (endColor >> 8) & 0xFF;
-        int b2 = endColor & 0xFF;
-
-        int a = (int) (a1 + (a2 - a1) * t);
-        int r = (int) (r1 + (r2 - r1) * t);
-        int g = (int) (g1 + (g2 - g1) * t);
-        int b = (int) (b1 + (b2 - b1) * t);
-
-        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
     @Override
@@ -255,13 +204,15 @@ public class DraggableItemCooldown extends AbstractWidget {
         if (button == 0 && (dragging || resizingCorner != Corner.NONE)) {
             dragging = false;
             resizingCorner = Corner.NONE;
+            snappedX = false;
+            snappedY = false;
             return true;
         }
         return false;
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
         Minecraft client = Minecraft.getInstance();
         int screenWidth = client.getWindow().getGuiScaledWidth();
         int screenHeight = client.getWindow().getGuiScaledHeight();
@@ -296,8 +247,24 @@ public class DraggableItemCooldown extends AbstractWidget {
         }
 
         if (dragging) {
-            this.setX((int) (mouseX - dragOffsetX));
-            this.setY((int) (mouseY - dragOffsetY));
+            int nx = (int) (mouseX - dragOffsetX);
+            int ny = (int) (mouseY - dragOffsetY);
+            int sw = scaledWidth();
+            int sh = scaledHeight();
+            int boxL = isAlignLeft() ? nx : nx - sw;
+            int centerX = boxL + sw / 2;
+            int centerY = ny + sh / 2;
+            snappedX = Math.abs(centerX - screenWidth / 2) <= SNAP_THRESHOLD;
+            snappedY = Math.abs(centerY - screenHeight / 2) <= SNAP_THRESHOLD;
+            if (snappedX) {
+                int targetL = screenWidth / 2 - sw / 2;
+                nx = isAlignLeft() ? targetL : targetL + sw;
+            }
+            if (snappedY) {
+                ny = screenHeight / 2 - sh / 2;
+            }
+            this.setX(nx);
+            this.setY(ny);
             clampAndSync(screenWidth, screenHeight);
             return true;
         }

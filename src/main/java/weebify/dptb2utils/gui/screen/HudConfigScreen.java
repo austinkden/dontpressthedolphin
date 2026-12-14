@@ -33,6 +33,10 @@ public class HudConfigScreen extends Screen {
             mc.setScreen(new MicroTimerConfigScreen(this, mod));
         }).bounds(this.width / 2 - 75, 125, 150, 20).build());
 
+        this.addRenderableWidget(Button.builder(Component.nullToEmpty("Edit All HUDs Layout"), (btn) -> {
+            mc.setScreen(new HudLayoutScreen(this, mod));
+        }).bounds(this.width / 2 - 75, 150, 150, 20).build());
+
         this.addRenderableWidget(Button.builder(Component.translatable("gui.done"), (btn) -> {
             this.mod.saveSettings();
             mc.setScreen(parent);

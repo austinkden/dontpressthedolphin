@@ -3,12 +3,13 @@ package weebify.dptb2utils.gui.widget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.CommonColors;
+import net.minecraft.util.Mth;
 import weebify.dptb2utils.DPTB2Utils;
+import weebify.dptb2utils.utils.ButtonTimerManager;
+import weebify.dptb2utils.utils.HudStyle;
 
 import java.util.function.Consumer;
 
@@ -17,25 +18,41 @@ public class DraggableButtonTimer extends AbstractWidget {
 
     private static final int HANDLE_RADIUS = 5;
     private static final int HANDLE_DRAW = 2;
+    private static final int SNAP_THRESHOLD = 4;
 
     private boolean dragging = false;
     private Corner resizingCorner = Corner.NONE;
     private int dragOffsetX, dragOffsetY;
     private float anchorCornerX, anchorCornerY;
+    private boolean snappedX = false;
+    private boolean snappedY = false;
 
-    public final int baseWidth;
-    public final int baseHeight;
+    public final int previewTicks;
+    public int baseWidth;
+    public int baseHeight;
     public float relX, relY;
     public float scale;
     private Consumer<Float> onScaleChange;
 
-    public DraggableButtonTimer(float relX, float relY, float scale, Component message) {
-        super(0, 0, Minecraft.getInstance().font.width(message) + 8, 15, message);
-        this.baseWidth = this.width;
-        this.baseHeight = this.height;
+    public DraggableButtonTimer(float relX, float relY, float scale, int previewTicks) {
+        super(0, 0, 10, 15, Component.empty());
+        this.previewTicks = previewTicks;
         this.relX = relX;
         this.relY = relY;
         this.scale = HudScaleSliderWidget.snapAndClamp(scale);
+        this.refreshDimensions();
+    }
+
+    public void refreshDimensions() {
+        DPTB2Utils mod = DPTB2Utils.getInstance();
+        Font font = Minecraft.getInstance().font;
+        int padding = Mth.clamp(mod.getIntConfig("buttonTimer.padding"), 0, 12);
+        Component msg = ButtonTimerManager.tickToTime(previewTicks);
+        this.setMessage(msg);
+        this.baseWidth = Math.max(10, font.width(msg) + padding * 2);
+        this.baseHeight = Math.max(10, font.lineHeight + padding * 2);
+        this.setWidth(this.baseWidth);
+        this.setHeight(this.baseHeight);
     }
 
     public void setOnScaleChange(Consumer<Float> onScaleChange) {
@@ -49,8 +66,15 @@ public class DraggableButtonTimer extends AbstractWidget {
     }
 
     public void updatePosition(int screenWidth, int screenHeight) {
+        refreshDimensions();
         this.setX((int) (screenWidth * relX));
         this.setY((int) (screenHeight * relY));
+        clampAndSync(screenWidth, screenHeight);
+    }
+
+    public void nudge(int dx, int dy, int screenWidth, int screenHeight) {
+        this.setX(this.getX() + dx);
+        this.setY(this.getY() + dy);
         clampAndSync(screenWidth, screenHeight);
     }
 
@@ -88,21 +112,38 @@ public class DraggableButtonTimer extends AbstractWidget {
 
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        // Draw centered text manually
-        Font renderer = Minecraft.getInstance().font;
+        refreshDimensions();
+        Minecraft mc = Minecraft.getInstance();
+        Font renderer = mc.font;
         DPTB2Utils mod = DPTB2Utils.getInstance();
+        int padding = Mth.clamp(mod.getIntConfig("buttonTimer.padding"), 0, 12);
+
+        if (dragging) {
+            int sw = mc.getWindow().getGuiScaledWidth();
+            int sh = mc.getWindow().getGuiScaledHeight();
+            if (snappedX) graphics.fill(sw / 2, 0, sw / 2 + 1, sh, 0x6655FFFF);
+            if (snappedY) graphics.fill(0, sh / 2, sw, sh / 2 + 1, 0x6655FFFF);
+        }
 
         graphics.pose().pushPose();
         graphics.pose().translate(getX(), getY(), 0);
         graphics.pose().scale(scale, scale, 1.0f);
 
         if (mod.getBoolConfig("buttonTimer.renderBackground")) {
-            graphics.fill(0, 0, baseWidth, baseHeight, 0x63000000);
+            graphics.fill(0, 0, baseWidth, baseHeight, HudStyle.getBgColor(mod, "buttonTimer"));
         }
+        if (mod.getBoolConfig("buttonTimer.renderBorder")) {
+            int borderColor = HudStyle.getBorderColor(mod, "buttonTimer");
+            graphics.fill(0, 0, baseWidth, 1, borderColor);
+            graphics.fill(0, baseHeight - 1, baseWidth, baseHeight, borderColor);
+            graphics.fill(0, 0, 1, baseHeight, borderColor);
+            graphics.fill(baseWidth - 1, 0, baseWidth, baseHeight, borderColor);
+        }
+
         graphics.drawString(
                 renderer, getMessage(),
-                4, 4,
-                CommonColors.WHITE,
+                padding, padding,
+                HudStyle.getTextColor(mod, "buttonTimer"),
                 mod.getBoolConfig("buttonTimer.textShadow")
         );
 
@@ -172,13 +213,15 @@ public class DraggableButtonTimer extends AbstractWidget {
         if (button == 0 && (dragging || resizingCorner != Corner.NONE)) {
             dragging = false;
             resizingCorner = Corner.NONE;
+            snappedX = false;
+            snappedY = false;
             return true;
         }
         return false;
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
         Minecraft client = Minecraft.getInstance();
         int screenWidth = client.getWindow().getGuiScaledWidth();
         int screenHeight = client.getWindow().getGuiScaledHeight();
@@ -218,8 +261,18 @@ public class DraggableButtonTimer extends AbstractWidget {
         }
 
         if (dragging) {
-            this.setX((int) (mouseX - dragOffsetX));
-            this.setY((int) (mouseY - dragOffsetY));
+            int nx = (int) (mouseX - dragOffsetX);
+            int ny = (int) (mouseY - dragOffsetY);
+            int sw = scaledWidth();
+            int sh = scaledHeight();
+            int centerX = nx + sw / 2;
+            int centerY = ny + sh / 2;
+            snappedX = Math.abs(centerX - screenWidth / 2) <= SNAP_THRESHOLD;
+            snappedY = Math.abs(centerY - screenHeight / 2) <= SNAP_THRESHOLD;
+            if (snappedX) nx = screenWidth / 2 - sw / 2;
+            if (snappedY) ny = screenHeight / 2 - sh / 2;
+            this.setX(nx);
+            this.setY(ny);
             clampAndSync(screenWidth, screenHeight);
             return true;
         }

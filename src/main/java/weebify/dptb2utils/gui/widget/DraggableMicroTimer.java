@@ -3,14 +3,14 @@ package weebify.dptb2utils.gui.widget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.CommonColors;
+import net.minecraft.util.Mth;
 import weebify.dptb2utils.DPTB2Utils;
 import weebify.dptb2utils.utils.MicroTimerManager;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 public class DraggableMicroTimer extends AbstractWidget {
@@ -18,36 +18,77 @@ public class DraggableMicroTimer extends AbstractWidget {
 
     private static final int HANDLE_RADIUS = 5;
     private static final int HANDLE_DRAW = 2;
+    private static final int SNAP_THRESHOLD = 4;
 
     private boolean dragging = false;
     private Corner resizingCorner = Corner.NONE;
-    private final String event;
-    private final String eventTime, trafficTime, doorTime, blessingTime, bankTime;
+    private final int eventTicks, trafficTicks, doorTicks, blessingTicks, bankTicks;
+    private final String eventName, trafficStatus, doorStatus, bankStatus;
     private int dragOffsetX, dragOffsetY;
     private float anchorCornerX, anchorCornerY;
+    private boolean snappedX = false;
+    private boolean snappedY = false;
 
-    public final int baseWidth;
-    public final int baseHeight;
+    public int baseWidth;
+    public int baseHeight;
     public float relX, relY;
     public float scale;
     private Consumer<Float> onScaleChange;
 
-    public DraggableMicroTimer(float relX, float relY, float scale, String eventTime, String trafficTime, String doorTime, String blessingTime, String bankTime, String event) {
-        super(0, 0,
-                computeWidth(event, eventTime, trafficTime, doorTime, blessingTime, bankTime),
-                computeHeight(),
-                Component.nullToEmpty(eventTime));
-        this.baseWidth = this.width;
-        this.baseHeight = this.height;
+    public DraggableMicroTimer(float relX, float relY, float scale,
+                               int eventTicks, String eventName,
+                               int blessingTicks,
+                               int trafficTicks, String trafficStatus,
+                               int doorTicks, String doorStatus,
+                               int bankTicks, String bankStatus) {
+        super(0, 0, 20, 20, Component.empty());
         this.relX = relX;
         this.relY = relY;
         this.scale = HudScaleSliderWidget.snapAndClamp(scale);
-        this.event = event;
-        this.eventTime = eventTime;
-        this.trafficTime = trafficTime;
-        this.doorTime = doorTime;
-        this.blessingTime = blessingTime;
-        this.bankTime = bankTime;
+        this.eventTicks = eventTicks;
+        this.eventName = eventName;
+        this.blessingTicks = blessingTicks;
+        this.trafficTicks = trafficTicks;
+        this.trafficStatus = trafficStatus;
+        this.doorTicks = doorTicks;
+        this.doorStatus = doorStatus;
+        this.bankTicks = bankTicks;
+        this.bankStatus = bankStatus;
+        this.refreshDimensions();
+    }
+
+    private List<String> getPreviewLines() {
+        return MicroTimerManager.buildLines(
+                DPTB2Utils.getInstance(),
+                0,
+                eventTicks, eventName,
+                blessingTicks,
+                trafficTicks, trafficStatus,
+                doorTicks, doorStatus,
+                bankTicks, bankStatus,
+                true
+        );
+    }
+
+    public void refreshDimensions() {
+        DPTB2Utils mod = DPTB2Utils.getInstance();
+        Font font = Minecraft.getInstance().font;
+        int padding = Mth.clamp(mod.getIntConfig("microTimer.padding"), 0, 12);
+        int lineSpacing = Mth.clamp(mod.getIntConfig("microTimer.lineSpacing"), 0, 10);
+        List<String> lines = getPreviewLines();
+        if (lines.isEmpty()) {
+            this.baseWidth = 60;
+            this.baseHeight = font.lineHeight + padding * 2;
+        } else {
+            int maxW = 0;
+            for (String line : lines) {
+                maxW = Math.max(maxW, font.width(line));
+            }
+            this.baseWidth = maxW + padding * 2;
+            this.baseHeight = lines.size() * font.lineHeight + Math.max(0, lines.size() - 1) * lineSpacing + padding * 2;
+        }
+        this.setWidth(this.baseWidth);
+        this.setHeight(this.baseHeight);
     }
 
     public void setOnScaleChange(Consumer<Float> onScaleChange) {
@@ -60,33 +101,16 @@ public class DraggableMicroTimer extends AbstractWidget {
         clampAndSync(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight());
     }
 
-    private static int computeWidth(String event, String eventTime, String trafficTime, String doorTime, String blessingTime, String bankTime) {
-        Font font = Minecraft.getInstance().font;
-        int width = Math.max(
-                Math.max(
-                        font.width(String.format("%s%s§r (%s§r)", MicroTimerManager.eventPrefix, event, eventTime)),
-                        Math.max(
-                                font.width(String.format("%s%s§r (%s§r)", MicroTimerManager.trafficPrefix, MicroTimerManager.LIGHTS_LIST[0], trafficTime)),
-                                font.width(String.format("%s%s§r (%s§r)", MicroTimerManager.trafficPrefix, MicroTimerManager.LIGHTS_LIST[1], trafficTime))
-                        )
-                ),
-                Math.max(
-                        font.width(String.format("%s%s§r (%s§r)", MicroTimerManager.doorPrefix, "N/A", doorTime)),
-                        font.width(String.format("%s%s", MicroTimerManager.blessingPrefix, blessingTime))
-                )
-        );
-        width = Math.max(width, font.width(String.format("%s%s§r (%s§r)", MicroTimerManager.bankPrefix, bankTime, MicroTimerManager.BANK_LIST[1])));
-        return width + 8;
-    }
-
-    private static int computeHeight() {
-        int lineCount = 5;
-        return lineCount * (Minecraft.getInstance().font.lineHeight + 3) + 5;
-    }
-
     public void updatePosition(int screenWidth, int screenHeight) {
+        refreshDimensions();
         this.setX((int) (screenWidth * relX));
         this.setY((int) (screenHeight * relY));
+        clampAndSync(screenWidth, screenHeight);
+    }
+
+    public void nudge(int dx, int dy, int screenWidth, int screenHeight) {
+        this.setX(this.getX() + dx);
+        this.setY(this.getY() + dy);
         clampAndSync(screenWidth, screenHeight);
     }
 
@@ -122,41 +146,30 @@ public class DraggableMicroTimer extends AbstractWidget {
         return Corner.NONE;
     }
 
-    private void addLine(GuiGraphics graphics, int cursorY, String line) {
-        Font renderer = Minecraft.getInstance().font;
-        DPTB2Utils mod = DPTB2Utils.getInstance();
-        graphics.drawString(
-                renderer, line,
-                4,
-                cursorY,
-                CommonColors.WHITE,
-                mod.getBoolConfig("microTimer.textShadow")
-        );
-    }
-
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        Font renderer = Minecraft.getInstance().font;
+        refreshDimensions();
+        Minecraft mc = Minecraft.getInstance();
         DPTB2Utils mod = DPTB2Utils.getInstance();
+        List<String> lines = getPreviewLines();
+
+        if (dragging) {
+            int sw = mc.getWindow().getGuiScaledWidth();
+            int sh = mc.getWindow().getGuiScaledHeight();
+            if (snappedX) graphics.fill(sw / 2, 0, sw / 2 + 1, sh, 0x6655FFFF);
+            if (snappedY) graphics.fill(0, sh / 2, sw, sh / 2 + 1, 0x6655FFFF);
+        }
 
         graphics.pose().pushPose();
         graphics.pose().translate(getX(), getY(), 0);
         graphics.pose().scale(scale, scale, 1.0f);
 
-        if (mod.getBoolConfig("microTimer.renderBackground")) {
-            graphics.fill(0, 0, baseWidth, baseHeight, 0x63000000);
+        if (lines.isEmpty()) {
+            graphics.fill(0, 0, baseWidth, baseHeight, 0x44000000);
+            graphics.drawString(mc.font, "All lines hidden", 4, 4, 0xFFAAAAAA, false);
+        } else {
+            MicroTimerManager.renderLines(graphics, mc.font, lines, mod, baseWidth, baseHeight);
         }
-
-        int cursorY = 4;
-        this.addLine(graphics, cursorY, String.format("%s%s§r (%s§r)", MicroTimerManager.eventPrefix, this.event, this.eventTime));
-        cursorY += renderer.lineHeight + 3;
-        this.addLine(graphics, cursorY, String.format("%s%s", MicroTimerManager.blessingPrefix, this.blessingTime));
-        cursorY += renderer.lineHeight + 3;
-        this.addLine(graphics, cursorY, String.format("%s%s§r (%s§r)", MicroTimerManager.trafficPrefix, MicroTimerManager.LIGHTS_LIST[0], this.trafficTime));
-        cursorY += renderer.lineHeight + 3;
-        this.addLine(graphics, cursorY, String.format("%s%s§r (%s§r)", MicroTimerManager.doorPrefix, "N/A", this.doorTime));
-        cursorY += renderer.lineHeight + 3;
-        this.addLine(graphics, cursorY, String.format("%s%s§r (%s§r)", MicroTimerManager.bankPrefix, this.bankTime, MicroTimerManager.BANK_LIST[1]));
 
         graphics.pose().popPose();
 
@@ -224,13 +237,15 @@ public class DraggableMicroTimer extends AbstractWidget {
         if (button == 0 && (dragging || resizingCorner != Corner.NONE)) {
             dragging = false;
             resizingCorner = Corner.NONE;
+            snappedX = false;
+            snappedY = false;
             return true;
         }
         return false;
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
         Minecraft client = Minecraft.getInstance();
         int screenWidth = client.getWindow().getGuiScaledWidth();
         int screenHeight = client.getWindow().getGuiScaledHeight();
@@ -270,8 +285,18 @@ public class DraggableMicroTimer extends AbstractWidget {
         }
 
         if (dragging) {
-            this.setX((int) (mouseX - dragOffsetX));
-            this.setY((int) (mouseY - dragOffsetY));
+            int nx = (int) (mouseX - dragOffsetX);
+            int ny = (int) (mouseY - dragOffsetY);
+            int sw = scaledWidth();
+            int sh = scaledHeight();
+            int centerX = nx + sw / 2;
+            int centerY = ny + sh / 2;
+            snappedX = Math.abs(centerX - screenWidth / 2) <= SNAP_THRESHOLD;
+            snappedY = Math.abs(centerY - screenHeight / 2) <= SNAP_THRESHOLD;
+            if (snappedX) nx = screenWidth / 2 - sw / 2;
+            if (snappedY) ny = screenHeight / 2 - sh / 2;
+            this.setX(nx);
+            this.setY(ny);
             clampAndSync(screenWidth, screenHeight);
             return true;
         }
