@@ -27,16 +27,21 @@ public class MicroTimerConfigScreen extends Screen {
     private HudScaleSliderWidget scaleSlider;
     private final List<String> alignOptions = List.of("left", "center", "right");
 
-    private int activeTab = 0; // 0 = General, 1 = Style
+    private int activeTab = 0; // 0 = General, 1 = Style, 2 = Colors
     private boolean hideUI = false;
 
     private final List<AbstractWidget> generalWidgets = new ArrayList<>();
     private final List<AbstractWidget> styleWidgets = new ArrayList<>();
+    private final List<AbstractWidget> colorWidgets = new ArrayList<>();
     private final List<AbstractWidget> chromeWidgets = new ArrayList<>();
 
     private EditBox bgColorInput;
     private EditBox borderColorInput;
     private EditBox textColorInput;
+    private EditBox warn1ColorInput;
+    private EditBox warn2ColorInput;
+    private EditBox warn3ColorInput;
+    private EditBox goodColorInput;
 
     public MicroTimerConfigScreen(Screen parent, DPTB2Utils mod) {
         super(Component.literal("Micro Event Timer HUD Config"));
@@ -48,6 +53,7 @@ public class MicroTimerConfigScreen extends Screen {
     protected void init() {
         generalWidgets.clear();
         styleWidgets.clear();
+        colorWidgets.clear();
         chromeWidgets.clear();
 
         int col1 = this.width / 2 - 155;
@@ -62,15 +68,21 @@ public class MicroTimerConfigScreen extends Screen {
         Button generalTabBtn = Button.builder(Component.literal("General"), (btn) -> {
             this.activeTab = 0;
             updateVisibility();
-        }).bounds(this.width / 2 - 102, 42, 100, 18).build();
+        }).bounds(this.width / 2 - 154, 42, 100, 18).build();
         Button styleTabBtn = Button.builder(Component.literal("Style"), (btn) -> {
             this.activeTab = 1;
             updateVisibility();
-        }).bounds(this.width / 2 + 2, 42, 100, 18).build();
+        }).bounds(this.width / 2 - 50, 42, 100, 18).build();
+        Button colorTabBtn = Button.builder(Component.literal("Colors"), (btn) -> {
+            this.activeTab = 2;
+            updateVisibility();
+        }).bounds(this.width / 2 + 54, 42, 100, 18).build();
         this.addRenderableWidget(generalTabBtn);
         this.addRenderableWidget(styleTabBtn);
+        this.addRenderableWidget(colorTabBtn);
         chromeWidgets.add(generalTabBtn);
         chromeWidgets.add(styleTabBtn);
+        chromeWidgets.add(colorTabBtn);
 
         Random r = new Random();
         int eventTicks = (!mod.isInDPTB2 || MicroTimerManager.eventTimer < 0) ? r.nextInt(7201) : MicroTimerManager.eventTimer;
@@ -200,6 +212,22 @@ public class MicroTimerConfigScreen extends Screen {
             this.textWidget.refreshDimensions();
         }));
 
+        // Colors Tab
+        addColor(Button.builder(Component.literal("Color Coding: " + (mod.getBoolConfig("microTimer.colorCoding") ? "ON" : "OFF")), (btn) -> {
+            btn.setMessage(Component.literal("Color Coding: " + (mod.toggleBoolConfig("microTimer.colorCoding") ? "ON" : "OFF")));
+            this.textWidget.refreshDimensions();
+        }).bounds(col1, row1, 150, 20).build());
+        this.goodColorInput = createHexBox(col2 + 52, row1, 80, mod.getStringConfig("microTimer.goodColor"), "microTimer.goodColor");
+        addColor(this.goodColorInput);
+
+        this.warn1ColorInput = createHexBox(col1 + 52, row2, 80, mod.getStringConfig("microTimer.warn1Color"), "microTimer.warn1Color");
+        addColor(this.warn1ColorInput);
+        this.warn2ColorInput = createHexBox(col2 + 52, row2, 80, mod.getStringConfig("microTimer.warn2Color"), "microTimer.warn2Color");
+        addColor(this.warn2ColorInput);
+
+        this.warn3ColorInput = createHexBox(col1 + 52, row3, 80, mod.getStringConfig("microTimer.warn3Color"), "microTimer.warn3Color");
+        addColor(this.warn3ColorInput);
+
         this.textWidget.updatePosition(this.width, this.height);
         this.addRenderableWidget(this.textWidget);
 
@@ -237,6 +265,7 @@ public class MicroTimerConfigScreen extends Screen {
         box.setResponder((val) -> {
             if (HudStyle.isValidHex(val)) {
                 mod.setStringConfig(configKey, HudStyle.normalizeHex(val));
+                this.textWidget.refreshDimensions();
             }
         });
         return box;
@@ -252,10 +281,16 @@ public class MicroTimerConfigScreen extends Screen {
         this.addRenderableWidget(w);
     }
 
+    private void addColor(AbstractWidget w) {
+        colorWidgets.add(w);
+        this.addRenderableWidget(w);
+    }
+
     private void updateVisibility() {
         for (AbstractWidget w : chromeWidgets) w.visible = !hideUI;
         for (AbstractWidget w : generalWidgets) w.visible = !hideUI && activeTab == 0;
         for (AbstractWidget w : styleWidgets) w.visible = !hideUI && activeTab == 1;
+        for (AbstractWidget w : colorWidgets) w.visible = !hideUI && activeTab == 2;
     }
 
     private void savePositions() {
@@ -313,6 +348,17 @@ public class MicroTimerConfigScreen extends Screen {
                 drawSwatch(graphics, bgColorInput, 0x000000);
                 drawSwatch(graphics, borderColorInput, 0xFFFFFF);
                 drawSwatch(graphics, textColorInput, 0xFFFFFF);
+            } else if (activeTab == 2) {
+                int col1 = this.width / 2 - 155;
+                int col2 = this.width / 2 + 5;
+                graphics.drawString(this.font, "Good:", col2, 68 + 6, CommonColors.LIGHT_GRAY, false);
+                graphics.drawString(this.font, "Warn 1:", col1, 92 + 6, CommonColors.LIGHT_GRAY, false);
+                graphics.drawString(this.font, "Warn 2:", col2, 92 + 6, CommonColors.LIGHT_GRAY, false);
+                graphics.drawString(this.font, "Warn 3:", col1, 116 + 6, CommonColors.LIGHT_GRAY, false);
+                drawSwatch(graphics, goodColorInput, 0x55FF55);
+                drawSwatch(graphics, warn1ColorInput, 0xFFFF55);
+                drawSwatch(graphics, warn2ColorInput, 0xFFAA00);
+                drawSwatch(graphics, warn3ColorInput, 0xFF5555);
             }
         }
     }

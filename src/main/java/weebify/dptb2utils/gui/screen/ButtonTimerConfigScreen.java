@@ -26,17 +26,25 @@ public class ButtonTimerConfigScreen extends Screen {
     public DraggableButtonTimer textWidget;
     private HudScaleSliderWidget scaleSlider;
 
-    private int activeTab = 0; // 0 = General, 1 = Style
+    private int activeTab = 0; // 0 = General, 1 = Style, 2 = Colors
     private boolean hideUI = false;
 
     private final List<AbstractWidget> generalWidgets = new ArrayList<>();
     private final List<AbstractWidget> styleWidgets = new ArrayList<>();
+    private final List<AbstractWidget> colorWidgets = new ArrayList<>();
     private final List<AbstractWidget> chromeWidgets = new ArrayList<>();
 
     private EditBox labelInput;
     private EditBox bgColorInput;
     private EditBox borderColorInput;
     private EditBox textColorInput;
+    private EditBox warn1ColorInput;
+    private EditBox warn2ColorInput;
+    private EditBox warn3ColorInput;
+    private EditBox mayhemColorInput;
+    private EditBox chaos1ColorInput;
+    private EditBox chaos2ColorInput;
+    private EditBox chaos3ColorInput;
 
     public ButtonTimerConfigScreen(Screen parent, DPTB2Utils mod) {
         super(Component.literal("Button Timer HUD Config"));
@@ -48,6 +56,7 @@ public class ButtonTimerConfigScreen extends Screen {
     protected void init() {
         generalWidgets.clear();
         styleWidgets.clear();
+        colorWidgets.clear();
         chromeWidgets.clear();
 
         int col1 = this.width / 2 - 155;
@@ -56,20 +65,27 @@ public class ButtonTimerConfigScreen extends Screen {
         int row2 = 92;
         int row3 = 116;
         int row4 = 140;
+        int row5 = 164;
 
         // Tab buttons
         Button generalTabBtn = Button.builder(Component.literal("General"), (btn) -> {
             this.activeTab = 0;
             updateVisibility();
-        }).bounds(this.width / 2 - 102, 42, 100, 18).build();
+        }).bounds(this.width / 2 - 154, 42, 100, 18).build();
         Button styleTabBtn = Button.builder(Component.literal("Style"), (btn) -> {
             this.activeTab = 1;
             updateVisibility();
-        }).bounds(this.width / 2 + 2, 42, 100, 18).build();
+        }).bounds(this.width / 2 - 50, 42, 100, 18).build();
+        Button colorTabBtn = Button.builder(Component.literal("Colors"), (btn) -> {
+            this.activeTab = 2;
+            updateVisibility();
+        }).bounds(this.width / 2 + 54, 42, 100, 18).build();
         this.addRenderableWidget(generalTabBtn);
         this.addRenderableWidget(styleTabBtn);
+        this.addRenderableWidget(colorTabBtn);
         chromeWidgets.add(generalTabBtn);
         chromeWidgets.add(styleTabBtn);
+        chromeWidgets.add(colorTabBtn);
 
         // Preview widget
         int previewTicks = (!mod.isInDPTB2 || ButtonTimerManager.buttonTimer < 0)
@@ -159,6 +175,38 @@ public class ButtonTimerConfigScreen extends Screen {
             this.textWidget.refreshDimensions();
         }));
 
+        // Colors Tab
+        addColor(new IntSliderWidget(col1, row1, 150, 20, "Warn 1", "s", 1, 30, mod.getIntConfig("buttonTimer.warn1Seconds"), (val) -> {
+            mod.setIntConfig("buttonTimer.warn1Seconds", val);
+            this.textWidget.refreshDimensions();
+        }));
+        this.warn1ColorInput = createHexBox(col2 + 52, row1, 80, mod.getStringConfig("buttonTimer.warn1Color"), "buttonTimer.warn1Color");
+        addColor(this.warn1ColorInput);
+
+        addColor(new IntSliderWidget(col1, row2, 150, 20, "Warn 2", "s", 1, 30, mod.getIntConfig("buttonTimer.warn2Seconds"), (val) -> {
+            mod.setIntConfig("buttonTimer.warn2Seconds", val);
+            this.textWidget.refreshDimensions();
+        }));
+        this.warn2ColorInput = createHexBox(col2 + 52, row2, 80, mod.getStringConfig("buttonTimer.warn2Color"), "buttonTimer.warn2Color");
+        addColor(this.warn2ColorInput);
+
+        addColor(new IntSliderWidget(col1, row3, 150, 20, "Warn 3", "s", 1, 30, mod.getIntConfig("buttonTimer.warn3Seconds"), (val) -> {
+            mod.setIntConfig("buttonTimer.warn3Seconds", val);
+            this.textWidget.refreshDimensions();
+        }));
+        this.warn3ColorInput = createHexBox(col2 + 52, row3, 80, mod.getStringConfig("buttonTimer.warn3Color"), "buttonTimer.warn3Color");
+        addColor(this.warn3ColorInput);
+
+        this.mayhemColorInput = createHexBox(col1 + 52, row4, 80, mod.getStringConfig("buttonTimer.mayhemColor"), "buttonTimer.mayhemColor");
+        addColor(this.mayhemColorInput);
+        this.chaos1ColorInput = createHexBox(col2 + 52, row4, 80, mod.getStringConfig("buttonTimer.chaos1Color"), "buttonTimer.chaos1Color");
+        addColor(this.chaos1ColorInput);
+
+        this.chaos2ColorInput = createHexBox(col1 + 52, row5, 80, mod.getStringConfig("buttonTimer.chaos2Color"), "buttonTimer.chaos2Color");
+        addColor(this.chaos2ColorInput);
+        this.chaos3ColorInput = createHexBox(col2 + 52, row5, 80, mod.getStringConfig("buttonTimer.chaos3Color"), "buttonTimer.chaos3Color");
+        addColor(this.chaos3ColorInput);
+
         this.textWidget.updatePosition(this.width, this.height);
         this.addRenderableWidget(this.textWidget);
 
@@ -197,6 +245,7 @@ public class ButtonTimerConfigScreen extends Screen {
         box.setResponder((val) -> {
             if (HudStyle.isValidHex(val)) {
                 mod.setStringConfig(configKey, HudStyle.normalizeHex(val));
+                this.textWidget.refreshDimensions();
             }
         });
         return box;
@@ -212,10 +261,16 @@ public class ButtonTimerConfigScreen extends Screen {
         this.addRenderableWidget(w);
     }
 
+    private void addColor(AbstractWidget w) {
+        colorWidgets.add(w);
+        this.addRenderableWidget(w);
+    }
+
     private void updateVisibility() {
         for (AbstractWidget w : chromeWidgets) w.visible = !hideUI;
         for (AbstractWidget w : generalWidgets) w.visible = !hideUI && activeTab == 0;
         for (AbstractWidget w : styleWidgets) w.visible = !hideUI && activeTab == 1;
+        for (AbstractWidget w : colorWidgets) w.visible = !hideUI && activeTab == 2;
     }
 
     private void savePositions() {
@@ -273,6 +328,23 @@ public class ButtonTimerConfigScreen extends Screen {
                 drawSwatch(graphics, bgColorInput, 0x000000);
                 drawSwatch(graphics, borderColorInput, 0xFFFFFF);
                 drawSwatch(graphics, textColorInput, 0xFFFFFF);
+            } else if (activeTab == 2) {
+                int col1 = this.width / 2 - 155;
+                int col2 = this.width / 2 + 5;
+                graphics.drawString(this.font, "Color 1:", col2, 68 + 6, CommonColors.LIGHT_GRAY, false);
+                graphics.drawString(this.font, "Color 2:", col2, 92 + 6, CommonColors.LIGHT_GRAY, false);
+                graphics.drawString(this.font, "Color 3:", col2, 116 + 6, CommonColors.LIGHT_GRAY, false);
+                graphics.drawString(this.font, "Mayhem:", col1, 140 + 6, CommonColors.LIGHT_GRAY, false);
+                graphics.drawString(this.font, "Chaos 1:", col2, 140 + 6, CommonColors.LIGHT_GRAY, false);
+                graphics.drawString(this.font, "Chaos 2:", col1, 164 + 6, CommonColors.LIGHT_GRAY, false);
+                graphics.drawString(this.font, "Chaos 3:", col2, 164 + 6, CommonColors.LIGHT_GRAY, false);
+                drawSwatch(graphics, warn1ColorInput, 0xFFFF55);
+                drawSwatch(graphics, warn2ColorInput, 0xFFAA00);
+                drawSwatch(graphics, warn3ColorInput, 0xFF5555);
+                drawSwatch(graphics, mayhemColorInput, 0xFF5555);
+                drawSwatch(graphics, chaos1ColorInput, 0x00AAAA);
+                drawSwatch(graphics, chaos2ColorInput, 0xFF55FF);
+                drawSwatch(graphics, chaos3ColorInput, 0xAA00AA);
             }
         }
     }

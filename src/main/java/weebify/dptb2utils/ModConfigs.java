@@ -123,6 +123,16 @@ public class ModConfigs {
         createNewConfig("buttonTimer.labelText", "Button: ", String.class);
         createNewConfig("buttonTimer.showDecimals", "false", Boolean.class);
         createNewConfig("buttonTimer.colorCoding", "true", Boolean.class);
+        createNewConfig("buttonTimer.warn1Seconds", "10", Integer.class);
+        createNewConfig("buttonTimer.warn2Seconds", "12", Integer.class);
+        createNewConfig("buttonTimer.warn3Seconds", "15", Integer.class);
+        createNewConfig("buttonTimer.warn1Color", "FFFF55", String.class);
+        createNewConfig("buttonTimer.warn2Color", "FFAA00", String.class);
+        createNewConfig("buttonTimer.warn3Color", "FF5555", String.class);
+        createNewConfig("buttonTimer.mayhemColor", "FF5555", String.class);
+        createNewConfig("buttonTimer.chaos1Color", "00AAAA", String.class);
+        createNewConfig("buttonTimer.chaos2Color", "FF55FF", String.class);
+        createNewConfig("buttonTimer.chaos3Color", "AA00AA", String.class);
         createNewConfig("buttonTimer.hideWhenNA", "false", Boolean.class);
         createNewConfig("buttonTimer.posX", "0.5", Float.class);
         createNewConfig("buttonTimer.posY", "0.5", Float.class);
@@ -166,6 +176,11 @@ public class ModConfigs {
         createNewConfig("microTimer.textAlign", "left", String.class);
         createNewConfig("microTimer.compactMode", "false", Boolean.class);
         createNewConfig("microTimer.doorCountdown", "true", Boolean.class);
+        createNewConfig("microTimer.colorCoding", "true", Boolean.class);
+        createNewConfig("microTimer.warn1Color", "FFFF55", String.class);
+        createNewConfig("microTimer.warn2Color", "FFAA00", String.class);
+        createNewConfig("microTimer.warn3Color", "FF5555", String.class);
+        createNewConfig("microTimer.goodColor", "55FF55", String.class);
         createNewConfig("microTimer.hideWhenNA", "false", Boolean.class);
         createNewConfig("microTimer.showEvent", "true", Boolean.class);
         createNewConfig("microTimer.showBlessing", "true", Boolean.class);
