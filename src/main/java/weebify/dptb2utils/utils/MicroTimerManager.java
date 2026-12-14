@@ -7,6 +7,9 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import weebify.dptb2utils.DPTB2Utils;
@@ -64,59 +67,71 @@ public class MicroTimerManager {
             "§c§lCLOSED"
     };
 
-    public static String eventTickToTime(int ticks) {
-        if (ticks < 0) return "N/A";
-        String timeString = HudStyle.formatTicks(ticks, false);
-        if (ticks >= 6000) return "§c" + timeString;
-        if (ticks >= 5100) return "§6" + timeString;
-        if (ticks >= 4200) return "§e" + timeString;
-        return timeString;
+    private static Component coloredTime(String text, String colorKey, int fallbackRgb) {
+        DPTB2Utils mod = DPTB2Utils.getInstance();
+        if (!mod.getBoolConfig("microTimer.colorCoding")) {
+            return Component.literal(text);
+        }
+        return Component.literal(text).withStyle(Style.EMPTY.withColor(HudStyle.parseRgb(mod.getStringConfig(colorKey), fallbackRgb)));
     }
 
-    public static String trafficTickToTime(int ticks, boolean isGreen) {
-        if (ticks < 0) return "N/A";
+    public static Component eventTickToTime(int ticks) {
+        if (ticks < 0) return Component.literal("N/A");
         String timeString = HudStyle.formatTicks(ticks, false);
-        if (!isGreen) return "§c" + timeString;
-        if (ticks <= 160) return "§6" + timeString;
-        if (ticks <= 320) return "§e" + timeString;
-        return timeString;
+        if (ticks >= 6000) return coloredTime(timeString, "microTimer.warn3Color", 0xFF5555);
+        if (ticks >= 5100) return coloredTime(timeString, "microTimer.warn2Color", 0xFFAA00);
+        if (ticks >= 4200) return coloredTime(timeString, "microTimer.warn1Color", 0xFFFF55);
+        return Component.literal(timeString);
     }
 
-    public static String doorTickToTime(int ticks) {
-        if (ticks < 0) return "N/A";
+    public static Component trafficTickToTime(int ticks, boolean isGreen) {
+        if (ticks < 0) return Component.literal("N/A");
+        String timeString = HudStyle.formatTicks(ticks, false);
+        if (!isGreen) return coloredTime(timeString, "microTimer.warn3Color", 0xFF5555);
+        if (ticks <= 160) return coloredTime(timeString, "microTimer.warn2Color", 0xFFAA00);
+        if (ticks <= 320) return coloredTime(timeString, "microTimer.warn1Color", 0xFFFF55);
+        return Component.literal(timeString);
+    }
+
+    public static Component doorTickToTime(int ticks) {
+        if (ticks < 0) return Component.literal("N/A");
         boolean countdown = DPTB2Utils.getInstance().getBoolConfig("microTimer.doorCountdown");
         if (countdown) {
             int remaining = Math.max(0, DOOR_CYCLE_TICKS - ticks);
             String timeString = HudStyle.formatTicks(remaining, false);
-            if (remaining <= 0) return "§c" + timeString;
-            if (remaining <= 900) return "§6" + timeString;
-            if (remaining <= 1800) return "§e" + timeString;
-            return timeString;
+            if (remaining <= 0) return coloredTime(timeString, "microTimer.warn3Color", 0xFF5555);
+            if (remaining <= 900) return coloredTime(timeString, "microTimer.warn2Color", 0xFFAA00);
+            if (remaining <= 1800) return coloredTime(timeString, "microTimer.warn1Color", 0xFFFF55);
+            return Component.literal(timeString);
         }
         String timeString = HudStyle.formatTicks(ticks, false);
-        if (ticks >= 12000) return "§c" + timeString;
-        if (ticks >= 11100) return "§6" + timeString;
-        if (ticks >= 10200) return "§e" + timeString;
-        return timeString;
+        if (ticks >= 12000) return coloredTime(timeString, "microTimer.warn3Color", 0xFF5555);
+        if (ticks >= 11100) return coloredTime(timeString, "microTimer.warn2Color", 0xFFAA00);
+        if (ticks >= 10200) return coloredTime(timeString, "microTimer.warn1Color", 0xFFFF55);
+        return Component.literal(timeString);
     }
 
-    public static String blessingTickToTime(int ticks) {
-        if (ticks < 0) return "N/A";
+    public static Component blessingTickToTime(int ticks) {
+        if (ticks < 0) return Component.literal("N/A");
         String timeString = HudStyle.formatTicks(ticks, false);
-        if (ticks <= 60) return "§c" + timeString;
-        if (ticks <= 100) return "§6" + timeString;
-        if (ticks <= 200) return "§e" + timeString;
-        return timeString;
+        if (ticks <= 60) return coloredTime(timeString, "microTimer.warn3Color", 0xFF5555);
+        if (ticks <= 100) return coloredTime(timeString, "microTimer.warn2Color", 0xFFAA00);
+        if (ticks <= 200) return coloredTime(timeString, "microTimer.warn1Color", 0xFFFF55);
+        return Component.literal(timeString);
     }
 
-    public static String bankTickToTime(int ticks) {
-        if (ticks < 0) return "N/A";
+    public static Component bankTickToTime(int ticks) {
+        if (ticks < 0) return Component.literal("N/A");
         String timeString = HudStyle.formatTicks(ticks, false);
-        if (ticks <= 20) return "§a" + timeString;
-        return timeString;
+        if (ticks <= 20) return coloredTime(timeString, "microTimer.goodColor", 0x55FF55);
+        return Component.literal(timeString);
     }
 
-    public static List<String> buildLines(
+    private static String stripFormattingIfDisabled(String s, boolean colorCoding) {
+        return colorCoding ? s : s.replaceAll("§.", "");
+    }
+
+    public static List<Component> buildLines(
             DPTB2Utils mod,
             int currentMap,
             int eventTicks, String eventName,
@@ -128,6 +143,7 @@ public class MicroTimerManager {
     ) {
         boolean compact = mod.getBoolConfig("microTimer.compactMode");
         boolean hideNA = !previewMode && mod.getBoolConfig("microTimer.hideWhenNA");
+        boolean colorCoding = mod.getBoolConfig("microTimer.colorCoding");
 
         String ePrefix = compact ? "Event: " : eventPrefix;
         String bPrefix = compact ? "Blessing: " : blessingPrefix;
@@ -135,13 +151,18 @@ public class MicroTimerManager {
         String dPrefix = compact ? "Door: " : doorPrefix;
         String kPrefix = compact ? "Bank: " : bankPrefix;
 
-        List<String> lines = new ArrayList<>();
+        List<Component> lines = new ArrayList<>();
 
         if (mod.getBoolConfig("microTimer.showEvent") && (!hideNA || eventTicks >= 0)) {
-            lines.add(String.format("%s%s§r (%s§r)", ePrefix, eventName, eventTickToTime(eventTicks)));
+            MutableComponent line = Component.literal(ePrefix + stripFormattingIfDisabled(eventName, colorCoding) + "§r (");
+            line.append(eventTickToTime(eventTicks));
+            line.append(Component.literal("§r)"));
+            lines.add(line);
         }
         if (mod.getBoolConfig("microTimer.showBlessing") && (!hideNA || blessingTicks >= 0)) {
-            lines.add(String.format("%s%s", bPrefix, blessingTickToTime(blessingTicks)));
+            MutableComponent line = Component.literal(bPrefix);
+            line.append(blessingTickToTime(blessingTicks));
+            lines.add(line);
         }
 
         boolean showTrafficDoor = previewMode || currentMap == 2;
@@ -149,22 +170,31 @@ public class MicroTimerManager {
 
         if (showTrafficDoor) {
             if (mod.getBoolConfig("microTimer.showTraffic") && (!hideNA || trafficTicks >= 0)) {
-                lines.add(String.format("%s%s§r (%s§r)", tPrefix, trafficStatus, trafficTickToTime(trafficTicks, !"§c§lRED".equals(trafficStatus))));
+                MutableComponent line = Component.literal(tPrefix + stripFormattingIfDisabled(trafficStatus, colorCoding) + "§r (");
+                line.append(trafficTickToTime(trafficTicks, !"§c§lRED".equals(trafficStatus)));
+                line.append(Component.literal("§r)"));
+                lines.add(line);
             }
             if (mod.getBoolConfig("microTimer.showDoor") && (!hideNA || doorTicks >= 0)) {
-                lines.add(String.format("%s%s§r (%s§r)", dPrefix, doorStatus, doorTickToTime(doorTicks)));
+                MutableComponent line = Component.literal(dPrefix + stripFormattingIfDisabled(doorStatus, colorCoding) + "§r (");
+                line.append(doorTickToTime(doorTicks));
+                line.append(Component.literal("§r)"));
+                lines.add(line);
             }
         }
         if (showBank) {
             if (mod.getBoolConfig("microTimer.showBank") && (!hideNA || bankTicks >= 0)) {
-                lines.add(String.format("%s%s§r (%s§r)", kPrefix, bankTickToTime(bankTicks), bankStatusStr));
+                MutableComponent line = Component.literal(kPrefix);
+                line.append(bankTickToTime(bankTicks));
+                line.append(Component.literal("§r (" + stripFormattingIfDisabled(bankStatusStr, colorCoding) + "§r)"));
+                lines.add(line);
             }
         }
 
         return lines;
     }
 
-    public static void renderLines(GuiGraphicsExtractor graphics, Font font, List<String> lines, DPTB2Utils mod, int boxW, int boxH) {
+    public static void renderLines(GuiGraphicsExtractor graphics, Font font, List<Component> lines, DPTB2Utils mod, int boxW, int boxH) {
         int padding = Mth.clamp(mod.getIntConfig("microTimer.padding"), 0, 12);
         int lineSpacing = Mth.clamp(mod.getIntConfig("microTimer.lineSpacing"), 0, 10);
         String align = mod.getStringConfig("microTimer.textAlign");
@@ -184,7 +214,7 @@ public class MicroTimerManager {
         }
 
         int cursorY = padding;
-        for (String line : lines) {
+        for (Component line : lines) {
             int lineW = font.width(line);
             int drawX = switch (align) {
                 case "center" -> (boxW - lineW) / 2;
@@ -238,7 +268,7 @@ public class MicroTimerManager {
         if (mod.isInDPTB2 && mod.getBoolConfig("microTimer.enabled")
                 && !(mc.gui.screen() instanceof MicroTimerConfigScreen)
                 && !(mc.gui.screen() instanceof HudLayoutScreen)) {
-            List<String> lines = buildLines(
+            List<Component> lines = buildLines(
                     mod, mod.currentMap,
                     eventTimer, lastEvent,
                     blessingTimer,
@@ -259,11 +289,11 @@ public class MicroTimerManager {
             int lineSpacing = Mth.clamp(mod.getIntConfig("microTimer.lineSpacing"), 0, 10);
 
             int maxLineW = 0;
-            for (String line : lines) {
+            for (Component line : lines) {
                 maxLineW = Math.max(maxLineW, mc.font.width(line));
             }
-            int boxW = maxLineW + padding * 2;
-            int boxH = lines.size() * mc.font.lineHeight + Math.max(0, lines.size() - 1) * lineSpacing + padding * 2;
+            int boxW = Math.max(1, maxLineW + padding * 2);
+            int boxH = Math.max(1, lines.size() * mc.font.lineHeight + Math.max(0, lines.size() - 1) * lineSpacing - 2 + padding * 2);
 
             graphics.pose().pushMatrix();
             graphics.pose().translate(posX, posY);

@@ -242,7 +242,8 @@ public class ItemCooldownManager {
             if (showText) {
                 String text = HudStyle.formatSeconds(ticksLeft, showDecimals);
                 int textX = alignLeft ? cursorX : cursorX - font.width(text);
-                int textY = y + (16 - font.lineHeight) / 2;
+                int glyphH = Math.max(1, font.lineHeight - 2);
+                int textY = y + (16 - glyphH) / 2;
                 graphics.text(font, text, textX, textY, textColor, textShadow);
             }
 

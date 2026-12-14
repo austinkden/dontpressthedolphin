@@ -6,9 +6,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import weebify.dptb2utils.DPTB2Utils;
@@ -48,15 +48,18 @@ public class ButtonTimerManager {
 
         if (colorCoding) {
             if (isMayhem) {
-                timeText = timeText.withStyle(ChatFormatting.RED);
+                timeText = timeText.withStyle(Style.EMPTY.withColor(HudStyle.parseRgb(mod.getStringConfig("buttonTimer.mayhemColor"), 0xFF5555)));
             } else if (isChaos) {
-                if (ticks >= 140) timeText = timeText.withStyle(ChatFormatting.DARK_PURPLE);
-                else if (ticks >= 120) timeText = timeText.withStyle(ChatFormatting.LIGHT_PURPLE);
-                else if (ticks >= 100) timeText = timeText.withStyle(ChatFormatting.DARK_AQUA);
+                if (ticks >= 140) timeText = timeText.withStyle(Style.EMPTY.withColor(HudStyle.parseRgb(mod.getStringConfig("buttonTimer.chaos3Color"), 0xAA00AA)));
+                else if (ticks >= 120) timeText = timeText.withStyle(Style.EMPTY.withColor(HudStyle.parseRgb(mod.getStringConfig("buttonTimer.chaos2Color"), 0xFF55FF)));
+                else if (ticks >= 100) timeText = timeText.withStyle(Style.EMPTY.withColor(HudStyle.parseRgb(mod.getStringConfig("buttonTimer.chaos1Color"), 0x00AAAA)));
             } else if (!isDisabled) {
-                if (ticks >= 300) timeText = timeText.withStyle(ChatFormatting.RED);
-                else if (ticks >= 240) timeText = timeText.withStyle(ChatFormatting.GOLD);
-                else if (ticks >= 200) timeText = timeText.withStyle(ChatFormatting.YELLOW);
+                int t3 = mod.getIntConfig("buttonTimer.warn3Seconds") * 20;
+                int t2 = mod.getIntConfig("buttonTimer.warn2Seconds") * 20;
+                int t1 = mod.getIntConfig("buttonTimer.warn1Seconds") * 20;
+                if (ticks >= t3) timeText = timeText.withStyle(Style.EMPTY.withColor(HudStyle.parseRgb(mod.getStringConfig("buttonTimer.warn3Color"), 0xFF5555)));
+                else if (ticks >= t2) timeText = timeText.withStyle(Style.EMPTY.withColor(HudStyle.parseRgb(mod.getStringConfig("buttonTimer.warn2Color"), 0xFFAA00)));
+                else if (ticks >= t1) timeText = timeText.withStyle(Style.EMPTY.withColor(HudStyle.parseRgb(mod.getStringConfig("buttonTimer.warn1Color"), 0xFFFF55)));
             }
         }
 
@@ -100,8 +103,9 @@ public class ButtonTimerManager {
 
             Component text = ButtonTimerManager.tickToTime(ButtonTimerManager.buttonTimer);
             int textWidth = mc.font.width(text);
-            int boxW = textWidth + padding * 2;
-            int boxH = mc.font.lineHeight + padding * 2;
+            int glyphH = Math.max(1, mc.font.lineHeight - 2);
+            int boxW = Math.max(1, textWidth + padding * 2);
+            int boxH = Math.max(1, glyphH + padding * 2);
 
             graphics.pose().pushMatrix();
             graphics.pose().translate(posX, posY);
