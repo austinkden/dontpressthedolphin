@@ -2,13 +2,13 @@
 	"schemaVersion": 1,
 	"id": "dptb2-utils",
 	"version": "${version}",
-	"name": "DPTB2 Utils",
-	"description": "An utility mod for the Hypixel Housing game Don't Press The Button 2",
+	"name": "Don't Press The Dolphin",
+	"description": "Don't Press The Dolphin - a utility mod for the Hypixel Housing game Don't Press The Button 2",
 	"authors": [
 		"Weebify"
 	],
 	"contact": {
-		"sources": "https://github.com/Weebifying/dptb2-utils"
+		"sources": "https://github.com/austinkden/dontpressthedolphin"
 	},
 	"license": "CC0-1.0",
 	"icon": "assets/dptb2-utils/icon.png",
