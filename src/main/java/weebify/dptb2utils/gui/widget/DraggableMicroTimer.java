@@ -57,7 +57,7 @@ public class DraggableMicroTimer extends AbstractWidget {
         this.refreshDimensions();
     }
 
-    private List<String> getPreviewLines() {
+    private List<Component> getPreviewLines() {
         return MicroTimerManager.buildLines(
                 DPTB2Utils.getInstance(),
                 0,
@@ -75,17 +75,17 @@ public class DraggableMicroTimer extends AbstractWidget {
         Font font = Minecraft.getInstance().font;
         int padding = Mth.clamp(mod.getIntConfig("microTimer.padding"), 0, 12);
         int lineSpacing = Mth.clamp(mod.getIntConfig("microTimer.lineSpacing"), 0, 10);
-        List<String> lines = getPreviewLines();
+        List<Component> lines = getPreviewLines();
         if (lines.isEmpty()) {
             this.baseWidth = 60;
-            this.baseHeight = font.lineHeight + padding * 2;
+            this.baseHeight = Math.max(1, font.lineHeight - 2 + padding * 2);
         } else {
             int maxW = 0;
-            for (String line : lines) {
+            for (Component line : lines) {
                 maxW = Math.max(maxW, font.width(line));
             }
-            this.baseWidth = maxW + padding * 2;
-            this.baseHeight = lines.size() * font.lineHeight + Math.max(0, lines.size() - 1) * lineSpacing + padding * 2;
+            this.baseWidth = Math.max(1, maxW + padding * 2);
+            this.baseHeight = Math.max(1, lines.size() * font.lineHeight + Math.max(0, lines.size() - 1) * lineSpacing - 2 + padding * 2);
         }
         this.setWidth(this.baseWidth);
         this.setHeight(this.baseHeight);
@@ -151,7 +151,7 @@ public class DraggableMicroTimer extends AbstractWidget {
         refreshDimensions();
         Minecraft mc = Minecraft.getInstance();
         DPTB2Utils mod = DPTB2Utils.getInstance();
-        List<String> lines = getPreviewLines();
+        List<Component> lines = getPreviewLines();
 
         if (dragging) {
             int sw = mc.getWindow().getGuiScaledWidth();

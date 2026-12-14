@@ -49,8 +49,9 @@ public class DraggableButtonTimer extends AbstractWidget {
         int padding = Mth.clamp(mod.getIntConfig("buttonTimer.padding"), 0, 12);
         Component msg = ButtonTimerManager.tickToTime(previewTicks);
         this.setMessage(msg);
-        this.baseWidth = Math.max(10, font.width(msg) + padding * 2);
-        this.baseHeight = Math.max(10, font.lineHeight + padding * 2);
+        int glyphH = Math.max(1, font.lineHeight - 2);
+        this.baseWidth = Math.max(1, font.width(msg) + padding * 2);
+        this.baseHeight = Math.max(1, glyphH + padding * 2);
         this.setWidth(this.baseWidth);
         this.setHeight(this.baseHeight);
     }
